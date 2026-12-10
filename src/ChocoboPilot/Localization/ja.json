@@ -68,6 +68,8 @@
   "Desviar de armadilhas, lentidão e monstros": "罠・減速ゾーン・モンスターを避ける",
   "Ir buscar baús e bônus": "宝箱やブーストを取りに行く",
   "Só quando não há perigo no caminho. Desviar sempre vem antes de pegar.": "途中に危険がないときだけ。回避は常に取得より優先されます。",
+  "Pular": "ジャンプする",
+  "Pula por cima de armadilhas e lentidão que ainda estejam no caminho quando chegam perto, e pula para pegar os baús dourados, que ficam no ar.": "近づいても進路上に残っている罠や減速ゾーンを飛び越え、空中に浮かぶ金色の宝箱はジャンプして取ります。",
   "Marcar a pista": "コースにマーカーを表示",
   "armadilha": "罠",
   "lentidão": "減速",
