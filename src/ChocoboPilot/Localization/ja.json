@@ -124,5 +124,8 @@
   "em combate": "戦闘中",
   "em outro conteúdo": "別のコンテンツに参加中",
   "assistindo a uma cena": "カットシーン中",
-  "ocupado com outra atividade": "他の行動中"
+  "ocupado com outra atividade": "他の行動中",
+  "esperando: {0}": "待機中：{0}",
+  "marque uma corrida de chocobo no Duty Finder": "コンテンツファインダーでチョコボレースを選択してください",
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "コンテンツファインダーでチョコボレースを選択してください。ChocoboPilotはレースが選択されているときだけ「参加申請」を押します。"
 }

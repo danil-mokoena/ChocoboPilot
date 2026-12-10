@@ -124,5 +124,8 @@
   "em combate": "im Kampf",
   "em outro conteúdo": "in anderem Inhalt",
   "assistindo a uma cena": "sieht eine Zwischensequenz",
-  "ocupado com outra atividade": "mit etwas anderem beschäftigt"
+  "ocupado com outra atividade": "mit etwas anderem beschäftigt",
+  "esperando: {0}": "wartet: {0}",
+  "marque uma corrida de chocobo no Duty Finder": "markiere ein Chocobo-Rennen in der Inhaltssuche",
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "markiere ein Chocobo-Rennen in der Inhaltssuche; ChocoboPilot drückt Anmelden nur, wenn ein Rennen markiert ist."
 }

@@ -124,5 +124,8 @@
   "em combate": "in combat",
   "em outro conteúdo": "in other content",
   "assistindo a uma cena": "watching a cutscene",
-  "ocupado com outra atividade": "busy with something else"
+  "ocupado com outra atividade": "busy with something else",
+  "esperando: {0}": "waiting: {0}",
+  "marque uma corrida de chocobo no Duty Finder": "tick a chocobo race in the Duty Finder",
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "tick a chocobo race in the Duty Finder; ChocoboPilot only presses Join with a race ticked."
 }
