@@ -1,0 +1,21 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Author>Mokoena</Author>
+    <Name>ChocoboPilot</Name>
+    <Punchline>Kweh to the finish line.</Punchline>
+    <Description>Chocobo racing pilot: queues for the race you pick, sprints within its stamina budget, dodges traps, grabs coffers, uses items and abilities, and learns your lag. Nothing starts until you press Start. /chocobopilot</Description>
+    <RepoUrl>https://github.com/danil-mokoena/ChocoboPilot</RepoUrl>
+    <IconUrl>https://raw.githubusercontent.com/danil-mokoena/ChocoboPilot/main/src/ChocoboPilot/Assets/icon.png</IconUrl>
+    <Tags>chocobo;gold saucer;racing;automation</Tags>
+    <AcceptsFeedback>false</AcceptsFeedback>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../ChocoboPilot.Core/ChocoboPilot.Core.csproj" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Localization/*.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/logo.png" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/cat.png" /></ItemGroup>
+  <ItemGroup><Content Include="Assets/icon.png" Link="images/icon.png" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+</Project>
