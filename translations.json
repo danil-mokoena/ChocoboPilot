@@ -124,5 +124,8 @@
 ["em combate", "in combat", "戦闘中", "im Kampf", "en combat", "en combate"],
 ["em outro conteúdo", "in other content", "別のコンテンツに参加中", "in anderem Inhalt", "dans un autre contenu", "en otro contenido"],
 ["assistindo a uma cena", "watching a cutscene", "カットシーン中", "sieht eine Zwischensequenz", "regarde une cinématique", "viendo una escena"],
-["ocupado com outra atividade", "busy with something else", "他の行動中", "mit etwas anderem beschäftigt", "occupé à autre chose", "ocupado con otra actividad"]
+["ocupado com outra atividade", "busy with something else", "他の行動中", "mit etwas anderem beschäftigt", "occupé à autre chose", "ocupado con otra actividad"],
+["esperando: {0}", "waiting: {0}", "待機中：{0}", "wartet: {0}", "en attente : {0}", "esperando: {0}"],
+["marque uma corrida de chocobo no Duty Finder", "tick a chocobo race in the Duty Finder", "コンテンツファインダーでチョコボレースを選択してください", "markiere ein Chocobo-Rennen in der Inhaltssuche", "cochez une course de chocobos dans l'outil de mission", "marca una carrera de chocobos en el buscador de misiones"],
+["marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.", "tick a chocobo race in the Duty Finder; ChocoboPilot only presses Join with a race ticked.", "コンテンツファインダーでチョコボレースを選択してください。ChocoboPilotはレースが選択されているときだけ「参加申請」を押します。", "markiere ein Chocobo-Rennen in der Inhaltssuche; ChocoboPilot drückt Anmelden nur, wenn ein Rennen markiert ist.", "cochez une course de chocobos dans l'outil de mission ; ChocoboPilot n'appuie sur S'inscrire que si une course est cochée.", "marca una carrera de chocobos en el buscador de misiones; ChocoboPilot solo pulsa Unirse con una carrera marcada."]
 ]
