@@ -11,7 +11,8 @@ public sealed record LoopInput(
     bool PopVisible,
     bool DutyFinderOpen,
     bool Busy,
-    int Rank);
+    int Rank,
+    bool RaceTicked = false);
 
 public sealed record LoopSettings
 {
@@ -32,6 +33,9 @@ public sealed record LoopSettings
 public sealed class RaceLoop
 {
     private const double Retry = 4;
+    // How many times the Duty Finder is opened on the race before leaving the ticking to the player.
+    public const int SelectTries = 2;
+    private int selectTries;
     private bool wasInRace;
     private double leftRaceAt = double.NegativeInfinity;
     private double resultsSince = double.NaN;
@@ -40,11 +44,15 @@ public sealed class RaceLoop
     public bool Armed { get; private set; }
     public int RacesRun { get; private set; }
     public string StopReason { get; private set; } = "";
+    // The Duty Finder is open but no chocobo race is ticked, and opening it on the race did not tick one:
+    // the loop waits for the player to tick a race (Join is never pressed on anything else).
+    public bool WaitingForSelection { get; private set; }
 
     public void Start()
     {
         Armed = true; RacesRun = 0; StopReason = "";
         lastAction = double.NegativeInfinity; resultsSince = double.NaN;
+        selectTries = 0; WaitingForSelection = false;
     }
 
     public void Stop(string reason)
@@ -72,9 +80,14 @@ public sealed class RaceLoop
         if (!s.Repeat && RacesRun > 0) return Finish(L.T("corrida concluída"));
         if (i.Busy || !s.Queue) return LoopAction.None;
 
-        if (i.Queued) return i.PopVisible ? Throttle(i.Now, LoopAction.AcceptPop) : LoopAction.None;
+        if (i.Queued) { selectTries = 0; WaitingForSelection = false; return i.PopVisible ? Throttle(i.Now, LoopAction.AcceptPop) : LoopAction.None; }
         if (i.Now - leftRaceAt < s.QueueDelaySeconds) return LoopAction.None;
-        return Throttle(i.Now, i.DutyFinderOpen ? LoopAction.Join : LoopAction.OpenDutyFinder);
+        if (!i.DutyFinderOpen) return Throttle(i.Now, LoopAction.OpenDutyFinder);
+        if (i.RaceTicked) { WaitingForSelection = false; return Throttle(i.Now, LoopAction.Join); }
+        if (selectTries >= SelectTries) { WaitingForSelection = true; return LoopAction.None; }
+        var action = Throttle(i.Now, LoopAction.OpenDutyFinder);
+        if (action != LoopAction.None) selectTries++;
+        return action;
     }
 
     private LoopAction Finish(string reason) { Stop(reason); return LoopAction.Stop; }
