@@ -1,0 +1,232 @@
+using ChocoboPilot.Core;
+using System.Numerics;
+
+var tests = new List<(string, Action)>();
+void Test(string name, Action run) => tests.Add((name, run));
+void Assert(bool result, string message = "Assertion failed") { if (!result) throw new Exception(message); }
+
+// Rider at the origin facing south (+Z): ahead is +Z, right is -X.
+RaceSnapshot Snap(double now = 10, float progress = .3f, float stamina = .8f, float speed = 12, byte item = 0, ItemKind kind = ItemKind.Unknown,
+    bool canUse = false, IReadOnlyList<RaceAbility>? abilities = null, IReadOnlyList<TrackObject>? objects = null, bool harmed = false, float z = 0) =>
+    new(now, progress, stamina, new Vector3(0, 0, z), 0, speed, item, kind, canUse, abilities ?? [], objects ?? [], harmed);
+TrackObject Obj(TrackObjectKind kind, float x, float z) => new(kind, new Vector3(x, 0, z), 0);
+var defaults = new PilotSettings();
+
+Test("Geometry: facing south, +Z is ahead and -X is to the right; facing east, +Z is to the right", () =>
+{
+    var (ahead, side) = Geometry.Local(Vector3.Zero, 0, new Vector3(-2, 0, 10));
+    Assert(MathF.Abs(ahead - 10) < 1e-4 && MathF.Abs(side - 2) < 1e-4, $"{ahead} {side}");
+    (ahead, side) = Geometry.Local(Vector3.Zero, MathF.PI / 2, new Vector3(5, 0, 3));
+    Assert(MathF.Abs(ahead - 5) < 1e-4 && MathF.Abs(side - 3) < 1e-4, $"{ahead} {side}");
+    Assert(MathF.Abs(Geometry.HeadingOf(new Vector3(1, 0, 0)) - MathF.PI / 2) < 1e-4);
+});
+
+Test("Sprint keeps a stamina reserve that shrinks towards the finish, then spends everything", () =>
+{
+    Assert(Pilot.ShouldSprint(Snap(progress: .1f, stamina: .9f), defaults));
+    Assert(!Pilot.ShouldSprint(Snap(progress: .1f, stamina: .5f), defaults), "should keep the reserve early on");
+    Assert(Pilot.ShouldSprint(Snap(progress: .6f, stamina: .5f), defaults), "reserve should have shrunk");
+    Assert(Pilot.ShouldSprint(Snap(progress: .9f, stamina: .05f), defaults), "final stretch spends what is left");
+    Assert(!Pilot.ShouldSprint(Snap(progress: .9f, stamina: .01f), defaults));
+    Assert(!Pilot.ShouldSprint(Snap(stamina: 1), defaults with { Sprint = false }));
+});
+
+Test("A trap straight ahead and slightly right is dodged to the left, and the side is kept until it is passed", () =>
+{
+    var pilot = new Pilot();
+    var trap = Obj(TrackObjectKind.Trap, -.5f, 12); // .5 to the right
+    var first = pilot.Decide(Snap(objects: [trap]), defaults, 0);
+    Assert(first.Turn == Turn.Left, first.Reason);
+    // While turning, the trap drifts to our left side of the centre line: still keep going left.
+    var drifted = Obj(TrackObjectKind.Trap, .4f, 12);
+    var second = pilot.Decide(Snap(now: 10.1, objects: [drifted]), defaults, 0);
+    Assert(second.Turn == Turn.Left, second.Reason);
+});
+
+Test("Hazards outside the lane, behind, or beyond reach are ignored", () =>
+{
+    var pilot = new Pilot();
+    Assert(pilot.Decide(Snap(objects: [Obj(TrackObjectKind.Trap, 6, 10)]), defaults, 0).Turn == Turn.None, "out of lane");
+    Assert(pilot.Decide(Snap(objects: [Obj(TrackObjectKind.Trap, 0, -5)]), defaults, 0).Turn == Turn.None, "behind");
+    Assert(pilot.Decide(Snap(objects: [Obj(TrackObjectKind.Trap, 0, 60)]), defaults, 0).Turn == Turn.None, "too far");
+    Assert(pilot.Decide(Snap(objects: [Obj(TrackObjectKind.Trap, 0, 10)]), defaults with { Dodge = false, Collect = false }, 0).Turn == Turn.None, "dodge off");
+});
+
+Test("Lead time widens the look-ahead: a trap just out of reach is dodged once lead is added", () =>
+{
+    var speed = 20f;
+    var without = Pilot.Reach(speed, 0);
+    var trap = Obj(TrackObjectKind.Trap, -1, without + 5);
+    Assert(new Pilot().Decide(Snap(speed: speed, objects: [trap]), defaults, 0).Turn == Turn.None);
+    Assert(new Pilot().Decide(Snap(speed: speed, objects: [trap]), defaults, .4f).Turn == Turn.Left);
+});
+
+Test("A pickup to the right is collected, unless a hazard sits on the way", () =>
+{
+    var coffer = Obj(TrackObjectKind.Pickup, -4, 14);
+    Assert(new Pilot().Decide(Snap(objects: [coffer]), defaults, 0).Turn == Turn.Right);
+    var trapOnTheWay = Obj(TrackObjectKind.Slow, -3, 30); // on the right, but outside our own lane
+    var blocked = new Pilot().Decide(Snap(objects: [coffer, trapOnTheWay with { Position = new Vector3(-6, 0, 10) }]), defaults, 0);
+    Assert(blocked.Turn == Turn.None, blocked.Reason);
+    Assert(new Pilot().Decide(Snap(objects: [coffer]), defaults with { Collect = false }, 0).Turn == Turn.None);
+});
+
+Test("Dodging beats collecting", () =>
+{
+    var pilot = new Pilot();
+    var command = pilot.Decide(Snap(objects: [Obj(TrackObjectKind.Pickup, -4, 14), Obj(TrackObjectKind.Monster, -1, 9)]), defaults, 0);
+    Assert(command.Turn == Turn.Left, command.Reason);
+});
+
+Test("Items wait a moment after pickup; stamina items wait for low stamina", () =>
+{
+    var pilot = new Pilot();
+    Assert(!pilot.Decide(Snap(now: 10, item: 3, kind: ItemKind.Speed, canUse: true), defaults, 0).UseItem, "too soon");
+    Assert(pilot.Decide(Snap(now: 11.5, item: 3, kind: ItemKind.Speed, canUse: true), defaults, 0).UseItem);
+    var cure = new Pilot();
+    cure.Decide(Snap(now: 0, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .9f), defaults, 0);
+    Assert(!cure.Decide(Snap(now: 5, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .9f), defaults, 0).UseItem, "stamina is full");
+    Assert(cure.Decide(Snap(now: 6, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .4f), defaults, 0).UseItem);
+    Assert(!new Pilot().Decide(Snap(now: 99, item: 3, canUse: false), defaults, 0).UseItem, "game says no");
+});
+
+Test("Abilities: only active, unused and ready ones, after the start, with stamina to spare", () =>
+{
+    RaceAbility[] abilities = [new(7, false, false, true), new(9, true, true, true), new(12, true, false, true)];
+    Assert(new Pilot().Decide(Snap(progress: .02f, abilities: abilities), defaults, 0).UseAbility == 0, "too early");
+    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .5f, abilities: abilities), defaults, 0).UseAbility == 0, "stamina low");
+    var pilot = new Pilot();
+    Assert(pilot.Decide(Snap(progress: .3f, stamina: .9f, abilities: abilities), defaults, 0).UseAbility == 12);
+    Assert(pilot.Decide(Snap(now: 11, progress: .3f, stamina: .9f, abilities: abilities), defaults, 0).UseAbility == 0, "retry throttled");
+    Assert(new Pilot().Decide(Snap(progress: .8f, stamina: .3f, abilities: abilities), defaults, 0).UseAbility == 12, "late race");
+});
+
+Test("Lag compensation: a hit during a dodge raises the lead; clean dodges lower it slowly", () =>
+{
+    var pilot = new Pilot();
+    var start = pilot.Lag.LeadMs;
+    pilot.Decide(Snap(now: 1, objects: [Obj(TrackObjectKind.Trap, 0, 8)]), defaults, 0);
+    pilot.Decide(Snap(now: 1.4, harmed: true, objects: [Obj(TrackObjectKind.Trap, 0, 8)], z: 7.5f), defaults, 0);
+    Assert(pilot.Lag.LeadMs == start + LagCompensator.StepUp && pilot.Lag.Hits == 1, pilot.Lag.LeadMs.ToString());
+
+    var lag = new LagCompensator();
+    lag.Load(300);
+    for (var i = 0; i < LagCompensator.CleanRun; i++) lag.OnCleanDodge();
+    Assert(lag.LeadMs == 300 - LagCompensator.StepDown);
+    lag.OnHarm(100); // no dodge in progress: not our fault, nothing changes
+    Assert(lag.LeadMs == 300 - LagCompensator.StepDown);
+    lag.Load(10_000);
+    Assert(lag.LeadMs == LagCompensator.Max);
+});
+
+Test("A dodge that passes the hazard without a hit counts as clean", () =>
+{
+    var pilot = new Pilot();
+    var trap = Obj(TrackObjectKind.Trap, 0, 8);
+    pilot.Decide(Snap(now: 1, objects: [trap]), defaults, 0);
+    pilot.Decide(Snap(now: 2, objects: [], z: 12), defaults, 0);
+    Assert(pilot.Lag.CleanDodges == 1 && pilot.Lag.Hits == 0);
+});
+
+LoopInput Idle(double now, int rank = 10) => new(now, false, false, false, false, false, false, rank);
+
+Test("The loop does nothing until Start, and Start is never implied", () =>
+{
+    var loop = new RaceLoop();
+    Assert(loop.Next(Idle(0), new()) == LoopAction.None && !loop.Armed);
+    Assert(loop.Next(new LoopInput(1, true, true, false, false, false, false, 10), new()) == LoopAction.None, "results while not armed");
+});
+
+Test("Queue: open the Duty Finder, join, accept the pop, close the results, queue again", () =>
+{
+    var loop = new RaceLoop();
+    var s = new LoopSettings();
+    loop.Start();
+    Assert(loop.Next(Idle(0), s) == LoopAction.OpenDutyFinder);
+    Assert(loop.Next(Idle(1) with { DutyFinderOpen = true }, s) == LoopAction.None, "throttled");
+    Assert(loop.Next(Idle(5) with { DutyFinderOpen = true }, s) == LoopAction.Join);
+    Assert(loop.Next(Idle(10) with { Queued = true, PopVisible = true }, s) == LoopAction.AcceptPop);
+    Assert(loop.Next(new LoopInput(20, true, false, false, false, false, false, 10), s) == LoopAction.None, "racing");
+    Assert(loop.Next(new LoopInput(80, true, true, false, false, false, false, 10), s) == LoopAction.None, "results just appeared");
+    Assert(loop.Next(new LoopInput(84, true, true, false, false, false, false, 10), s) == LoopAction.CloseResults);
+    Assert(loop.Next(Idle(90), s) == LoopAction.None && loop.RacesRun == 1, "waits after leaving the track");
+    Assert(loop.Next(Idle(95), s) == LoopAction.OpenDutyFinder);
+});
+
+Test("The loop stops at the rank target, the race limit, or after one race when repeat is off", () =>
+{
+    var loop = new RaceLoop();
+    loop.Start();
+    Assert(loop.Next(Idle(0, rank: 40), new()) == LoopAction.Stop && !loop.Armed && loop.StopReason.Length > 0);
+    loop.Start();
+    Assert(loop.Next(Idle(0, rank: 40), new() { RankTarget = 0 }) == LoopAction.OpenDutyFinder, "no target");
+
+    var once = new RaceLoop();
+    once.Start();
+    once.Next(new LoopInput(0, true, false, false, false, false, false, 1), new() { Repeat = false });
+    Assert(once.Next(Idle(30, rank: 1), new() { Repeat = false }) == LoopAction.Stop);
+
+    var limited = new RaceLoop();
+    limited.Start();
+    for (var i = 0; i < 2; i++)
+    {
+        limited.Next(new LoopInput(i * 100, true, false, false, false, false, false, 1), new() { MaxRaces = 2 });
+        limited.Next(Idle(i * 100 + 50, rank: 1), new() { MaxRaces = 2 });
+    }
+    Assert(!limited.Armed && limited.RacesRun == 2);
+});
+
+Test("While busy or queued without a pop, the loop waits", () =>
+{
+    var loop = new RaceLoop();
+    loop.Start();
+    Assert(loop.Next(Idle(0) with { Busy = true }, new()) == LoopAction.None);
+    Assert(loop.Next(Idle(10) with { Queued = true }, new()) == LoopAction.None);
+});
+
+Test("Drive-only mode never touches the Duty Finder but still closes results and stops at the rank target", () =>
+{
+    var loop = new RaceLoop();
+    var s = new LoopSettings { Queue = false };
+    loop.Start();
+    Assert(loop.Next(Idle(0), s) == LoopAction.None && loop.Next(Idle(50) with { Queued = true, PopVisible = true }, s) == LoopAction.None);
+    Assert(loop.Next(new LoopInput(60, true, true, false, false, false, false, 10), s) == LoopAction.None);
+    Assert(loop.Next(new LoopInput(64, true, true, false, false, false, false, 10), s) == LoopAction.CloseResults);
+    Assert(loop.Next(Idle(70, rank: 40), s) == LoopAction.Stop);
+});
+
+Test("Track objects: known ids, then English names; unknown objects stay unclassified", () =>
+{
+    Assert(Knowledge.Classify(Knowledge.RedTrap, "", false) == TrackObjectKind.Trap);
+    Assert(Knowledge.Classify(Knowledge.PurpleSlow, "", false) == TrackObjectKind.Slow);
+    Assert(Knowledge.Classify(3596, "", true) == TrackObjectKind.Monster);
+    Assert(Knowledge.Classify(Knowledge.Racer, "", true) == TrackObjectKind.Racer);
+    Assert(Knowledge.Classify(1, "Treasure Coffer", false) == TrackObjectKind.Pickup);
+    Assert(Knowledge.Classify(1, "racing chocobo", true) == null);
+    Assert(Knowledge.Classify(1, "", false) == null);
+    Assert(Knowledge.ClassifyItem("Choco Cure") == ItemKind.Stamina && Knowledge.ClassifyItem("Choco Dash") == ItemKind.Speed
+        && Knowledge.ClassifyItem("Choco Meteor") == ItemKind.Attack && Knowledge.ClassifyItem("Choco Reflect") == ItemKind.Shield
+        && Knowledge.ClassifyItem("Mystery") == ItemKind.Unknown);
+});
+
+var failed = 0;
+foreach (var (name, run) in tests)
+{
+    try { run(); Console.WriteLine("PASS " + name); }
+    catch (Exception ex) { failed++; Console.WriteLine("FAIL " + name + ": " + ex.Message); }
+}
+var audited = false;
+if (args.Length >= 3)
+{
+    try
+    {
+        PrivacyAudit.LocalizationCoverage(args[0], args[1]);
+        PrivacyAudit.Source(args[1]);
+        PrivacyAudit.Binary(args[2]);
+        Console.WriteLine("PASS privacy audit and localization coverage");
+        audited = true;
+    }
+    catch (Exception ex) { failed++; Console.WriteLine("FAIL audit: " + ex.Message); }
+}
+Console.WriteLine($"{tests.Count - failed + (audited ? 1 : 0)} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
