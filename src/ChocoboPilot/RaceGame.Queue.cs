@@ -16,20 +16,40 @@ internal sealed unsafe partial class RaceGame
 {
     private List<RaceDuty>? duties;
 
-    // Every chocobo race the Duty Finder offers, from the client data (English names pick them out).
+    // ContentType 19 = chocobo racing.
+    private const uint ChocoboRaceContentType = 19;
+
+    // The chocobo races the Duty Finder offers. In the game they are roulettes (Random, the three tracks,
+    // with and without rewards), not regular duties: the ContentFinderCondition rows are internal per-rank brackets.
     public IReadOnlyList<RaceDuty> Duties
     {
         get
         {
             if (duties != null) return duties;
-            var local = Services.Data.GetExcelSheet<ContentFinderCondition>();
-            duties = Services.Data.GetExcelSheet<ContentFinderCondition>(ClientLanguage.English)
-                .Select(r => (r.RowId, English: r.Name.ExtractText()))
-                .Where(r => r.English.StartsWith("chocobo race", StringComparison.OrdinalIgnoreCase) && !r.English.Contains("tutorial", StringComparison.OrdinalIgnoreCase))
-                .Select(r => new RaceDuty(r.RowId, Capitalised(local.GetRowOrDefault(r.RowId)?.Name.ExtractText() ?? r.English), r.English.Contains("random", StringComparison.OrdinalIgnoreCase)))
-                .OrderBy(d => d.Random ? 0 : 1).ThenBy(d => d.Name, StringComparer.CurrentCulture).ToList();
+            var local = Services.Data.GetExcelSheet<ContentRoulette>();
+            duties = Services.Data.GetExcelSheet<ContentRoulette>(ClientLanguage.English)
+                .Where(r => r.ContentType.RowId == ChocoboRaceContentType && r.IsInDutyFinder)
+                .Select(r => (r.RowId, English: r.Category.ExtractText()))
+                .Select(r => new RaceDuty(r.RowId, Capitalised(local.GetRowOrDefault(r.RowId)?.Name.ExtractText() ?? r.English),
+                    r.English.StartsWith("random", StringComparison.OrdinalIgnoreCase) && !r.English.Contains("no reward", StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(d => d.Random ? 0 : 1).ThenBy(d => d.Id).ToList();
             return duties;
         }
+    }
+
+    // What is ticked in the Duty Finder right now (the entries Join would queue for).
+    public static IReadOnlyList<ContentsId> Ticked()
+    {
+        var agent = AgentContentsFinder.Instance();
+        if (agent == null) return [];
+        return agent->SelectedContent.AsSpan().ToArray();
+    }
+
+    // Join is only pressed when everything ticked is a chocobo race; never another roulette or duty.
+    public bool RaceTicked()
+    {
+        var ticked = Ticked();
+        return ticked.Count > 0 && ticked.All(c => c.ContentType == ContentsType.Roulette && Duties.Any(d => d.Id == c.Id));
     }
 
     private static string Capitalised(string text) => text.Length == 0 ? text : char.ToUpper(text[0]) + text[1..];
@@ -60,21 +80,21 @@ internal sealed unsafe partial class RaceGame
         return null;
     }
 
-    // Opens the Duty Finder on the chosen race, the same as picking it from the list.
+    // Opens the Duty Finder on the chosen race roulette, the same as the game's own "open in Duty Finder" links.
     public bool OpenDutyFinder(uint dutyId)
     {
         var duty = Duty(dutyId);
         var agent = AgentContentsFinder.Instance();
         if (duty == null || agent == null) return false;
-        agent->OpenRegularDuty(duty.Id);
+        agent->OpenRouletteDuty((byte)duty.Id);
         return true;
     }
 
-    // The Duty Finder's Join button.
+    // The Duty Finder's Join button, only with a chocobo race ticked.
     public bool Join()
     {
         var addon = Addon("ContentsFinder");
-        if (addon == null) return false;
+        if (addon == null || !RaceTicked()) return false;
         var values = stackalloc AtkValue[2];
         values[0].SetInt(12); values[1].SetInt(0);
         addon->FireCallback(2, values);

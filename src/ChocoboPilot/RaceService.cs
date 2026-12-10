@@ -37,13 +37,18 @@ internal sealed class RaceService : IDisposable
     public float LeadSeconds => (config.AutoLead ? pilot.Lag.LeadMs : config.LeadMs) / 1000f;
 
     public string Status =>
-        Armed ? RaceGame.InRace ? L.T("pilotando") : RaceGame.Queued ? L.T("na fila") : config.Queue ? L.T("entrando na fila") : L.T("esperando você entrar na fila")
+        Armed ? RaceGame.InRace ? L.T("pilotando") : RaceGame.Queued ? L.T("na fila") : !config.Queue ? L.T("esperando você entrar na fila")
+            : RaceGame.Busy() is { } busy ? L.T("esperando: {0}", busy)
+            : loop.WaitingForSelection ? L.T("marque uma corrida de chocobo no Duty Finder") : L.T("entrando na fila")
         : StopReason.Length > 0 ? L.T("parado: {0}", StopReason) : L.T("parado");
+
+    private bool toldToTick;
 
     public void Start()
     {
         if (RaceGame.Chocobo() == null) RaceGame.RequestChocobo();
         loop.Start();
+        toldToTick = false;
         Services.Chat.Print("ChocoboPilot: " + Status);
     }
 
@@ -86,8 +91,10 @@ internal sealed class RaceService : IDisposable
 
         var chocobo = RaceGame.Chocobo();
         var action = loop.Next(new LoopInput(now, RaceGame.InRace, RaceGame.ResultsVisible, RaceGame.Queued, RaceGame.PopVisible,
-            RaceGame.DutyFinderOpen, RaceGame.Busy() != null, chocobo?.Rank ?? 0), config.Loop());
+            RaceGame.DutyFinderOpen, RaceGame.Busy() != null, chocobo?.Rank ?? 0, Armed && Game.RaceTicked()), config.Loop());
         if (action != LoopAction.None) Perform(action);
+        if (loop.WaitingForSelection && !toldToTick) { toldToTick = true; Services.Chat.Print("ChocoboPilot: " + L.T("marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.")); }
+        if (!loop.WaitingForSelection) toldToTick = false;
     }
 
     private void Perform(LoopAction action)
