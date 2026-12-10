@@ -7,6 +7,7 @@
 - Objects within 60 yalms on the track (traps, slow zones, monsters, coffers), with their English names from the client data to tell them apart.
 - Your chocobo's rank, experience and attributes as the game last received them.
 - Whether you are queued, and whether the Duty Finder, the duty pop or the race results window is open.
+- The race HUD's texts and texture names, to see the "Lathered" mark.
 
 It never reads character names, chat, account or content identifiers.
 

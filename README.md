@@ -26,7 +26,8 @@ Loading the plugin, logging in, entering a track or changing zones never starts 
 - **Driving.**
   - *Sprint within the stamina budget.* It sprints while stamina is above a reserve that shrinks as the finish gets closer; on the final stretch it spends everything.
   - *Items.* Stamina items wait for the bar to drop; the others are used right after pickup.
-  - *Abilities.* Active abilities are used after the start, when there is stamina to spare or late in the race.
+  - *Lathered.* Above a hidden speed (raised by Endurance) stamina drains much faster. The pilot lets go of the accelerator while the HUD shows Lathered, so it runs just under that line; if the HUD mark can't be read, it eases off when stamina drains far faster than in a calm sprint. Not on the final stretch.
+  - *Abilities.* Each one when it pays off: Choco Cure with the bar low (adjustable, never wasting the heal) or on the final stretch, Esuna/Ease/Calm when the matching effect hits, Steal with empty hands, Super Sprint on the final stretch, Dash and field abilities after the start.
   - *Dodging and collecting.* Traps, slow zones and monsters ahead in your lane are avoided, keeping the side chosen until the hazard is passed. Coffers and boosts are collected only when nothing dangerous is in the way.
   - *Track markers.* Red traps, purple slow zones, orange monsters and gold coffers are ringed on screen; the one the pilot is reacting to pulses.
 - **Lag compensation.** Between seeing an obstacle and the server accepting your turn, time passes: ping, frames and the game's own input delay. The pilot reacts that much earlier. With *Learn automatically* on, a dodge that still ends in a hit raises the lead time, and a run of clean dodges lowers it a little. Nothing is measured over the network. Or set it yourself with the slider (0–600 ms).
@@ -36,7 +37,7 @@ Loading the plugin, logging in, entering a track or changing zones never starts 
 
 ## How it drives
 
-ChocoboPilot uses the game's own race controls. Each frame it lets the race input step read your keys, then writes the pilot's intent (accelerate, turn left, turn right) into the race director. No keystrokes are simulated and the game window is never pulled to the front. Items and abilities go through the same check the game makes when you press the button.
+ChocoboPilot uses the game's own race controls. While the race input step runs, the game asks whether forward, left or right are held, and the pilot answers; everywhere else the game reads your real keys. No keystrokes are simulated and the game window is never pulled to the front. Items and abilities go through the same check the game makes when you press the button.
 
 ## Privacy
 
