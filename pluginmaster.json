@@ -1,0 +1,28 @@
+[
+  {
+    "Author": "Mokoena",
+    "Name": "ChocoboPilot",
+    "InternalName": "ChocoboPilot",
+    "AssemblyVersion": "0.1.0.0",
+    "Description": "Chocobo racing pilot: queues for the race you pick, sprints within its stamina budget, dodges traps, grabs coffers, uses items and abilities, and learns your lag. Nothing starts until you press Start. /chocobopilot",
+    "Punchline": "Kweh to the finish line. By Mokoena.",
+    "RepoUrl": "https://github.com/danil-mokoena/ChocoboPilot",
+    "IconUrl": "https://raw.githubusercontent.com/danil-mokoena/ChocoboPilot/main/src/ChocoboPilot/Assets/icon.png",
+    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
+    "Tags": [
+      "chocobo",
+      "gold saucer",
+      "racing",
+      "automation",
+      "experimental"
+    ],
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "AcceptsFeedback": false,
+    "DownloadLinkInstall": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.1.0/ChocoboPilot-0.1.0-plugin.zip",
+    "DownloadLinkUpdate": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.1.0/ChocoboPilot-0.1.0-plugin.zip",
+    "DownloadLinkTesting": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.1.0/ChocoboPilot-0.1.0-plugin.zip",
+    "LastUpdate": 1796904055
+  }
+]
