@@ -14,6 +14,9 @@ public sealed record TrackObject(TrackObjectKind Kind, Vector3 Position, uint Da
 // What a held race item is good for, worked out from its (English) name in the client data.
 public enum ItemKind { Unknown, Stamina, Speed, Attack, Shield }
 
+// When an active race ability pays off. Passive ones are never used by hand.
+public enum AbilityRole { Passive, Dash, Cure, Esuna, Ease, Calm, Steal, ParadigmShift, SuperSprint, Anytime }
+
 public sealed record RaceAbility(uint Id, bool Active, bool Used, bool Ready);
 
 // One frame of race state, read from the game. Times are monotonic seconds.
@@ -29,7 +32,14 @@ public sealed record RaceSnapshot(
     bool CanUseItem,
     IReadOnlyList<RaceAbility> Abilities,
     IReadOnlyList<TrackObject> Objects,
-    bool Harmed);
+    bool Harmed,
+    // Bit N = ChocoboRaceStatus row N (see Knowledge).
+    uint Statuses = 0,
+    // The race HUD's "Lathered" mark: true/false when the HUD could be read, null when it could not.
+    bool? Lathered = null)
+{
+    public bool Has(int status) => (Statuses & (1u << status)) != 0;
+}
 
 // One finished race, kept locally for the history card.
 public sealed record RaceRecord(DateTime FinishedUtc, string Track, int Place, int Racers, int ExpGained, int LeadMs);

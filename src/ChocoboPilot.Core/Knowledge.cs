@@ -13,6 +13,27 @@ public static class Knowledge
     // yellow coffer, blue coffer, speed boost, stamina refill.
     public static readonly IReadOnlySet<uint> Pickups = new HashSet<uint> { 2005024, 2005025, 2005038, 2005041 };
 
+    // ChocoboRaceStatus rows (bits of the racer's status flags).
+    public const int Tireless = 3, Heavy = 6, Frenzied = 7, Lamed = 8, SuperSprinting = 23;
+
+    // What each active ChocoboRaceAbility row does (game data rows 1–58), and the stamina share a cure restores.
+    public static AbilityRole RoleOf(uint id) => id switch
+    {
+        >= 1 and <= 3 => AbilityRole.Dash,
+        >= 4 and <= 6 => AbilityRole.Cure,
+        >= 7 and <= 9 => AbilityRole.Esuna,
+        >= 10 and <= 12 => AbilityRole.Ease,
+        >= 13 and <= 15 => AbilityRole.Calm,
+        >= 19 and <= 21 => AbilityRole.Steal,
+        51 => AbilityRole.ParadigmShift,
+        58 => AbilityRole.SuperSprint,
+        (>= 16 and <= 18) or (>= 22 and <= 27) or (>= 48 and <= 50) or (>= 52 and <= 57) => AbilityRole.Anytime,
+        _ => AbilityRole.Passive,
+    };
+
+    // Choco Cure I/II/III restore 6 / 9 / 12 % of the bar.
+    public static float CureAmount(uint id) => id switch { 4 => .06f, 5 => .09f, 6 => .12f, _ => 0 };
+
     public static TrackObjectKind? Classify(uint dataId, string englishName, bool battleNpc)
     {
         if (dataId == RedTrap) return TrackObjectKind.Trap;

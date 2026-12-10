@@ -10,6 +10,11 @@ public sealed record PilotSettings
     public float StaminaReserve { get; init; } = .55f;
     // From this point of the race on, sprint whenever there is any stamina left.
     public float FinalStretch { get; init; } = .85f;
+    // Lathered: above a hidden speed (raised by Endurance) the chocobo burns stamina much faster. The pilot
+    // lets go of the accelerator while it is lathered, so the speed settles just under that line.
+    public bool AvoidLathered { get; init; } = true;
+    // Choco Cure waits until the bar is at or below this (or for the final stretch).
+    public float CureAt { get; init; } = .35f;
     public bool UseItems { get; init; } = true;
     public float ItemDelaySeconds { get; init; } = 1f;
     public bool UseAbilities { get; init; } = true;
@@ -26,6 +31,9 @@ public sealed class Pilot
     public const float ReactionSeconds = .6f;
     public const float MinReach = 10, MaxReach = 40;
     public const float HazardClearance = 3.5f, MonsterClearance = 4.5f;
+    // Slow zones are wide floor panels, not points: give them more room, and see them earlier, because
+    // getting a chocobo clear of something that wide takes longer than a sidestep.
+    public const float SlowClearance = 5.5f, SlowReachFactor = 1.5f;
     public const float PickupLane = 8f;
 
     private byte lastItem;
@@ -37,18 +45,26 @@ public sealed class Pilot
     private bool wasHarmed;
 
     public LagCompensator Lag { get; } = new();
+    public LatherWatch Lather { get; } = new();
 
     public void Reset()
     {
         lastItem = 0; itemSince = 0; lastAbilityTry = double.NegativeInfinity;
         dodging = null; dodgeTurn = Turn.None; harmedDuringDodge = false; wasHarmed = false;
+        Lather.Reset();
     }
 
     public RaceCommand Decide(RaceSnapshot s, PilotSettings p, float leadSeconds)
     {
         var reasons = new List<string>(3);
         var accelerate = ShouldSprint(s, p);
-        if (accelerate) reasons.Add(s.Progress >= p.FinalStretch ? "sprint: final stretch" : "sprint: stamina above reserve");
+        if (accelerate && p.AvoidLathered && Lather.Coast(s, p))
+        {
+            accelerate = false;
+            reasons.Add(s.Lathered == null ? "ease off: stamina draining fast (lathered?)" : "ease off: lathered");
+        }
+        else if (accelerate) reasons.Add(s.Progress >= p.FinalStretch ? "sprint: final stretch" : "sprint: stamina above reserve");
+        Lather.Observe(s, accelerate);
 
         var turn = p.Dodge || p.Collect ? Steer(s, p, leadSeconds, reasons) : Turn.None;
         var useItem = ShouldUseItem(s, p);
@@ -88,8 +104,9 @@ public sealed class Pilot
             {
                 if (!o.IsHazard) continue;
                 var (ahead, side) = Geometry.Local(origin, s.Heading, o.Position);
-                var clearance = o.Kind == TrackObjectKind.Monster ? MonsterClearance : HazardClearance;
-                if (ahead < -1 || ahead > reach || MathF.Abs(side) > clearance) continue;
+                var clearance = o.Kind switch { TrackObjectKind.Monster => MonsterClearance, TrackObjectKind.Slow => SlowClearance, _ => HazardClearance };
+                var lookAhead = o.Kind == TrackObjectKind.Slow ? MathF.Min(reach * SlowReachFactor, MaxReach * SlowReachFactor) : reach;
+                if (ahead < -1 || ahead > lookAhead || MathF.Abs(side) > clearance) continue;
                 if (ahead < threatAhead) { threat = o; threatAhead = ahead; threatSide = side; }
             }
             if (threat != null)
@@ -166,18 +183,84 @@ public sealed class Pilot
         if (s.HeldItem != lastItem) { lastItem = s.HeldItem; itemSince = s.Now; }
         if (!p.UseItems || s.HeldItem == 0 || !s.CanUseItem) return false;
         if (s.Now - itemSince < p.ItemDelaySeconds) return false;
-        // Stamina items wait until the bar is low (or the race is nearly over); everything else goes at once.
-        return s.HeldItemKind != ItemKind.Stamina || s.Stamina < .6f || s.Progress > .8f;
+        // Stamina items wait until the bar is low, or until the race is nearly over and there is room to fill;
+        // everything else goes at once.
+        return s.HeldItemKind != ItemKind.Stamina || s.Stamina < .5f || (s.Progress > .8f && s.Stamina < .9f);
     }
 
     private uint ChooseAbility(RaceSnapshot s, PilotSettings p)
     {
-        if (!p.UseAbilities || s.Now - lastAbilityTry < 3) return 0;
-        if (s.Progress < .05f || (s.Stamina <= .7f && s.Progress <= .75f)) return 0;
-        var ability = s.Abilities.FirstOrDefault(a => a.Active && !a.Used && a.Ready);
+        if (!p.UseAbilities || s.Now - lastAbilityTry < 3 || s.Progress < .05f) return 0;
+        var ability = s.Abilities.FirstOrDefault(a => a.Active && !a.Used && a.Ready && Worth(a.Id, s, p));
         if (ability == null) return 0;
         lastAbilityTry = s.Now;
         return ability.Id;
+    }
+
+    // Each ability once per race, at the moment it pays off.
+    public static bool Worth(uint id, RaceSnapshot s, PilotSettings p) => Knowledge.RoleOf(id) switch
+    {
+        // A cure never goes to waste: only with room for all of it, and only when the bar is low
+        // or in the final stretch (its last chance to be used at all).
+        AbilityRole.Cure => s.Stamina <= 1 - Knowledge.CureAmount(id) && (s.Stamina <= p.CureAt || s.Progress >= p.FinalStretch),
+        AbilityRole.Dash => s.Progress >= .1f && !s.Has(Knowledge.Lamed) && !s.Has(Knowledge.Frenzied),
+        AbilityRole.Esuna => s.Harmed,
+        AbilityRole.Ease => s.Has(Knowledge.Heavy),
+        AbilityRole.Calm => s.Has(Knowledge.Frenzied),
+        AbilityRole.Steal => s.HeldItem == 0,
+        AbilityRole.SuperSprint => s.Progress >= p.FinalStretch,
+        AbilityRole.Anytime => true,
+        _ => false,
+    };
+}
+
+// Tells when to let go of the accelerator because the chocobo is lathered. The race HUD's mark is used when
+// it can be read; otherwise lathering is inferred from stamina draining much faster than the calmest sprint
+// seen this race. After easing off the pilot coasts a moment so it does not flicker on and off.
+public sealed class LatherWatch
+{
+    public const float CoastSeconds = 1.2f, Window = .6f, FastFactor = 1.6f, MinRate = .004f, Warmup = 1.5f;
+    private readonly Queue<(double Now, float Stamina)> samples = new();
+    private double coastUntil = double.NegativeInfinity, sprintSince = double.NaN;
+    private float calmest = float.MaxValue;
+
+    public float? Rate { get; private set; }
+    public float? CalmestRate => calmest == float.MaxValue ? null : calmest;
+    public int Easings { get; private set; }
+
+    public void Reset()
+    {
+        samples.Clear(); coastUntil = double.NegativeInfinity; sprintSince = double.NaN;
+        calmest = float.MaxValue; Rate = null; Easings = 0;
+    }
+
+    public bool Coast(RaceSnapshot s, PilotSettings p)
+    {
+        // Spend everything at the end; and stamina does not matter while tireless, super sprinting or frenzied.
+        if (s.Progress >= p.FinalStretch || s.Has(Knowledge.Tireless) || s.Has(Knowledge.SuperSprinting) || s.Has(Knowledge.Frenzied)) return false;
+        if (s.Now < coastUntil) return true;
+        var lathered = s.Lathered ?? (Rate is { } rate && calmest != float.MaxValue && rate > MathF.Max(calmest * FastFactor, MinRate));
+        if (!lathered) return false;
+        coastUntil = s.Now + CoastSeconds;
+        Easings++;
+        samples.Clear(); sprintSince = double.NaN; Rate = null;
+        return true;
+    }
+
+    // Called every frame with what the pilot decided: drain is only measured while sprinting.
+    public void Observe(RaceSnapshot s, bool sprinting)
+    {
+        if (!sprinting) { samples.Clear(); sprintSince = double.NaN; Rate = null; return; }
+        if (double.IsNaN(sprintSince)) sprintSince = s.Now;
+        samples.Enqueue((s.Now, s.Stamina));
+        while (samples.Count > 2 && s.Now - samples.Peek().Now > Window) samples.Dequeue();
+        var (t0, st0) = samples.Peek();
+        if (s.Now - t0 < Window * .8) return;
+        var rate = (st0 - s.Stamina) / (float)(s.Now - t0);
+        // A stamina gain (item, coffer) is not a drain rate.
+        if (rate < 0) { Rate = null; return; }
+        Rate = rate;
+        if (s.Now - sprintSince >= Warmup && rate >= MinRate / 4) calmest = MathF.Min(calmest, rate);
     }
 }
 
