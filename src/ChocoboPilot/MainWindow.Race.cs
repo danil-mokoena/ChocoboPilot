@@ -117,13 +117,21 @@ internal sealed partial class MainWindow
         {
             var reserve = (int)MathF.Round(config.StaminaReserve * 100);
             if (ImGui.SliderInt(L.T("Reserva de stamina") + "###reserve", ref reserve, 0, 90, "%d%%")) { config.StaminaReserve = reserve / 100f; changed = true; }
+            var lather = config.AvoidLathered;
+            if (ImGui.Checkbox(L.T("Aliviar o acelerador quando o chocobo estiver Lathered"), ref lather)) { config.AvoidLathered = lather; changed = true; }
+            Help(L.T("Lathered: acima de uma velocidade escondida (que a Resistência aumenta), a stamina gasta muito mais rápido. O piloto solta o acelerador até a marca sumir, então corre logo abaixo desse limite. Na reta final ele gasta tudo."));
         }
         var items = config.UseItems;
         if (ImGui.Checkbox(L.T("Usar os itens pegos na pista"), ref items)) { config.UseItems = items; changed = true; }
         Help(L.T("Itens de stamina esperam a barra baixar; os outros são usados logo depois de pegos."));
         var abilities = config.UseAbilities;
         if (ImGui.Checkbox(L.T("Usar as habilidades do chocobo"), ref abilities)) { config.UseAbilities = abilities; changed = true; }
-        Help(L.T("Habilidades ativas são usadas depois da largada, quando sobra stamina ou na parte final da corrida."));
+        Help(L.T("Cada habilidade na hora em que rende: Choco Cure com a barra baixa (sem desperdiçar cura), Esuna/Ease/Calm quando o chocobo sofre o efeito, Steal sem item na mão, Super Sprint na reta final, Dash e as de campo depois da largada."));
+        using (Disabled(!config.UseAbilities))
+        {
+            var cure = (int)MathF.Round(config.CureAt * 100);
+            if (ImGui.SliderInt(L.T("Usar Choco Cure com a stamina em") + "###cure", ref cure, 5, 90, "%d%%")) { config.CureAt = cure / 100f; changed = true; }
+        }
         var dodge = config.Dodge;
         if (ImGui.Checkbox(L.T("Desviar de armadilhas, lentidão e monstros"), ref dodge)) { config.Dodge = dodge; changed = true; }
         var collect = config.Collect;

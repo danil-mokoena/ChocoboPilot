@@ -191,7 +191,74 @@ internal sealed unsafe partial class RaceGame : IDisposable
             list.Add(new(id, abilities.TryGetValue(id, out var a) && a.Active, used, !used));
         }
         return new RaceSnapshot(now, d->Progress, me->Stamina, position, heading, speed, held, ItemKindOf(held),
-            held != 0 && d->State == RaceChocoboDirector.RaceState.Racing, list, Objects(position), (me->StatusFlags & harmfulStatusMask) != 0);
+            held != 0 && d->State == RaceChocoboDirector.RaceState.Racing, list, Objects(position), (me->StatusFlags & harmfulStatusMask) != 0,
+            me->StatusFlags, LatheredOnHud());
+    }
+
+    // The race HUD (_RaceChocoboParameter) shows a "Lathered" mark. It is looked for two ways: a visible text
+    // node with the game's own "Lathered" text, or a visible image whose texture path contains 180043 (the
+    // part players report for it). Until one of them has been seen this session the answer is "unknown", so
+    // the pilot falls back to watching how fast stamina drains.
+    private bool latherMarkSeen;
+    private string? latheredText;
+    public string LatherMarkSource { get; private set; } = "none yet";
+
+    public bool? LatheredOnHud()
+    {
+        var addon = (AtkUnitBase*)Services.GameGui.GetAddonByName("_RaceChocoboParameter").Address;
+        if (addon == null || !addon->IsVisible) return null;
+        latheredText ??= Services.Data.GetExcelSheet<Addon>().GetRowOrDefault(9136)?.Text.ExtractText() ?? "Lathered";
+        try
+        {
+            foreach (var (address, text, texture) in HudNodeList(addon))
+            {
+                var node = (AtkResNode*)address;
+                if (!Shown(node)) continue;
+                var byText = text != null && text.Equals(latheredText, StringComparison.OrdinalIgnoreCase);
+                var byImage = texture != null && texture.Contains("180043", StringComparison.Ordinal);
+                if (!byText && !byImage) continue;
+                latherMarkSeen = true;
+                LatherMarkSource = byText ? "text node " + node->NodeId : "image node " + node->NodeId;
+                return true;
+            }
+        }
+        catch (Exception ex) { Services.Log.Debug(ex, "ChocoboPilot could not read the race HUD"); return null; }
+        return latherMarkSeen ? false : null;
+    }
+
+    public static bool Shown(AtkResNode* node)
+    {
+        for (var n = node; n != null; n = n->ParentNode)
+            if (!n->IsVisible()) return false;
+        return true;
+    }
+
+    // Every node of the HUD with its text (text nodes) or texture path (image nodes).
+    public static List<(nint Node, string? Text, string? Texture)> HudNodeList(AtkUnitBase* addon)
+    {
+        var found = new List<(nint, string?, string?)>();
+        var uld = addon->UldManager;
+        if (uld.NodeList == null) return found;
+        for (var i = 0; i < uld.NodeListCount; i++)
+        {
+            var node = uld.NodeList[i];
+            if (node == null) continue;
+            string? text = null, texture = null;
+            if (node->Type == NodeType.Text) text = node->GetAsAtkTextNode()->NodeText.ToString();
+            else if (node->Type == NodeType.Image) texture = TexturePath(node->GetAsAtkImageNode());
+            found.Add(((nint)node, text, texture));
+        }
+        return found;
+    }
+
+    private static string? TexturePath(AtkImageNode* image)
+    {
+        if (image == null || image->PartsList == null || image->PartId >= image->PartsList->PartCount) return null;
+        var asset = image->PartsList->Parts[image->PartId].UldAsset;
+        if (asset == null) return null;
+        var resource = asset->AtkTexture.Resource;
+        if (resource == null || resource->TexFileResourceHandle == null) return null;
+        return resource->TexFileResourceHandle->ResourceHandle.FileName.ToString();
     }
 
     public List<TrackObject> Objects(Vector3 around)

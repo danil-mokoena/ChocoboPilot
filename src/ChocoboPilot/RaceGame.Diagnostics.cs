@@ -46,6 +46,18 @@ internal sealed unsafe partial class RaceGame
         if (race.Snapshot is { } snap)
         {
             s.AppendLine($"Pilot: speed {snap.Speed.ToString("0.0", inv)} y/s · heading {snap.Heading.ToString("0.00", inv)} · harmed {snap.Harmed} · decision: {race.Command.Reason}");
+            var w = race.Lather;
+            s.AppendLine($"Lathered: HUD {snap.Lathered?.ToString() ?? "unknown"} (mark: {LatherMarkSource}) · drain {w.Rate?.ToString("0.0000", inv) ?? "-"}/s · calmest {w.CalmestRate?.ToString("0.0000", inv) ?? "-"}/s · eased off {w.Easings}×");
+        }
+        var hud = (AtkUnitBase*)Services.GameGui.GetAddonByName("_RaceChocoboParameter").Address;
+        if (hud != null)
+        {
+            s.AppendLine($"Race HUD nodes (visible {hud->IsVisible}):");
+            foreach (var (address, text, texture) in HudNodeList(hud).Where(n => n.Text != null || n.Texture != null).Take(40))
+            {
+                var node = (AtkResNode*)address;
+                s.AppendLine($"  {node->NodeId} {node->Type} shown {Shown(node)}: {text ?? texture}");
+            }
         }
 
         var player = Services.Objects.LocalPlayer;

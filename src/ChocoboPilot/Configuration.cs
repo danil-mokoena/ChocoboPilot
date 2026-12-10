@@ -13,6 +13,8 @@ public sealed class Configuration : IPluginConfiguration
     // Driving.
     public bool Sprint { get; set; } = true;
     public float StaminaReserve { get; set; } = .55f;
+    public bool AvoidLathered { get; set; } = true;
+    public float CureAt { get; set; } = .35f;
     public bool UseItems { get; set; } = true;
     public bool UseAbilities { get; set; } = true;
     public bool Dodge { get; set; } = true;
@@ -41,6 +43,7 @@ public sealed class Configuration : IPluginConfiguration
     {
         Sprint = Sprint, StaminaReserve = Math.Clamp(StaminaReserve, 0, 1), UseItems = UseItems,
         UseAbilities = UseAbilities, Dodge = Dodge, Collect = Collect,
+        AvoidLathered = AvoidLathered, CureAt = Math.Clamp(CureAt, .05f, .9f),
     };
 
     public LoopSettings Loop() => new()
