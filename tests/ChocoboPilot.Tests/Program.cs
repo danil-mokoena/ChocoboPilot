@@ -143,14 +143,28 @@ Test("Queue: open the Duty Finder, join, accept the pop, close the results, queu
     var s = new LoopSettings();
     loop.Start();
     Assert(loop.Next(Idle(0), s) == LoopAction.OpenDutyFinder);
-    Assert(loop.Next(Idle(1) with { DutyFinderOpen = true }, s) == LoopAction.None, "throttled");
-    Assert(loop.Next(Idle(5) with { DutyFinderOpen = true }, s) == LoopAction.Join);
+    Assert(loop.Next(Idle(1) with { DutyFinderOpen = true, RaceTicked = true }, s) == LoopAction.None, "throttled");
+    Assert(loop.Next(Idle(5) with { DutyFinderOpen = true, RaceTicked = true }, s) == LoopAction.Join);
     Assert(loop.Next(Idle(10) with { Queued = true, PopVisible = true }, s) == LoopAction.AcceptPop);
     Assert(loop.Next(new LoopInput(20, true, false, false, false, false, false, 10), s) == LoopAction.None, "racing");
     Assert(loop.Next(new LoopInput(80, true, true, false, false, false, false, 10), s) == LoopAction.None, "results just appeared");
     Assert(loop.Next(new LoopInput(84, true, true, false, false, false, false, 10), s) == LoopAction.CloseResults);
     Assert(loop.Next(Idle(90), s) == LoopAction.None && loop.RacesRun == 1, "waits after leaving the track");
     Assert(loop.Next(Idle(95), s) == LoopAction.OpenDutyFinder);
+});
+
+Test("Join is never pressed unless a chocobo race is ticked; after two tries the loop waits for the player", () =>
+{
+    var loop = new RaceLoop();
+    var s = new LoopSettings();
+    loop.Start();
+    var open = Idle(0) with { DutyFinderOpen = true };
+    Assert(loop.Next(open, s) == LoopAction.OpenDutyFinder, "first: open it on the race again");
+    Assert(loop.Next(open with { Now = 4 }, s) == LoopAction.OpenDutyFinder, "second try");
+    for (var t = 8; t < 40; t += 4)
+        Assert(loop.Next(open with { Now = t }, s) == LoopAction.None, $"waits at {t}");
+    Assert(loop.WaitingForSelection, "says it is waiting");
+    Assert(loop.Next(open with { Now = 44, RaceTicked = true }, s) == LoopAction.Join && !loop.WaitingForSelection, "player ticked a race");
 });
 
 Test("The loop stops at the rank target, the race limit, or after one race when repeat is off", () =>
