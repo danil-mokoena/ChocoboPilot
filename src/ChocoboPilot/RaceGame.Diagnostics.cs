@@ -17,6 +17,7 @@ internal sealed unsafe partial class RaceGame
         var s = new StringBuilder();
         s.AppendLine($"ChocoboPilot · client {Services.Client.ClientLanguage} · territory {Services.Client.TerritoryType}");
         s.AppendLine($"Hook: {(HookActive ? "active" : "inactive")}{(HookError != null ? " · error: " + HookError : "")} · calls {HookCalls}");
+        s.AppendLine($"Race input asks: {(AskedInRace.Count == 0 ? "nothing yet" : string.Join(", ", AskedInRace.OrderBy(a => a.Key).Select(a => $"{a.Key}×{a.Value}")))}");
         s.AppendLine($"Session: armed {race.Armed} · races {race.RacesRun} · last action {race.LastActionText} · busy: {Busy() ?? "no"}");
         s.AppendLine($"Conditions: racing {InRace} · queued {Queued} · duty finder {DutyFinderOpen} · pop {PopVisible} · results {ResultsVisible}");
         var cf = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentContentsFinder.Instance();

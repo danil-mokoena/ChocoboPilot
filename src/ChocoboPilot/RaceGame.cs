@@ -6,6 +6,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.GoldSaucer;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
@@ -19,7 +20,19 @@ internal sealed unsafe partial class RaceGame : IDisposable
 {
     public const float ObjectRange = 60;
     private delegate void HandleInputDelegate(RaceChocoboDirector* director);
+    private delegate byte InputQueryDelegate(InputData* input, int inputId);
+    private delegate int AxisQueryDelegate(InputData* input, int axis);
     private readonly Hook<HandleInputDelegate>? inputHook;
+    private readonly Hook<InputQueryDelegate>? downHook, heldHook, pressedHook, downNoModHook;
+    private readonly Hook<AxisQueryDelegate>? axisHook;
+
+    // Movement InputIds (FFXIVClientStructs InputId): forward, back, left, right, strafe left, strafe right, jump.
+    private const int MoveFore = 321, MoveBack = 322, MoveLeft = 323, MoveRight = 324, StrafeLeft = 325, StrafeRight = 326, Jump = 348;
+    // True only while the game runs the race's own input step; the key answers are changed only then.
+    private bool inRaceInput;
+    private readonly Dictionary<int, bool> lastAnswer = [];
+    private readonly Dictionary<string, int> asked = [];
+    public IReadOnlyDictionary<string, int> AskedInRace => asked;
     private readonly Dictionary<byte, (string Name, ItemKind Kind)> items = [];
     private readonly Dictionary<uint, (string Name, bool Active)> abilities = [];
     private readonly Dictionary<(uint, bool), TrackObjectKind?> objectKinds = [];
@@ -40,34 +53,71 @@ internal sealed unsafe partial class RaceGame : IDisposable
         LoadSheets();
         try
         {
+            // The race's input step asks the game's input system "is forward / left / right held?". While the pilot
+            // drives, those answers come from the pilot, and only inside that step: the rest of the game keeps
+            // reading the real keyboard. No keys are simulated and nothing is sent to the window.
             inputHook = Services.Interop.HookFromAddress<HandleInputDelegate>((nint)RaceChocoboDirector.Addresses.HandleInput.Value, OnHandleInput);
+            downHook = Services.Interop.HookFromAddress<InputQueryDelegate>((nint)InputData.Addresses.IsInputIdDown.Value, (i, id) => Answer(downHook!, i, id, "down"));
+            heldHook = Services.Interop.HookFromAddress<InputQueryDelegate>((nint)InputData.Addresses.IsInputIdHeld.Value, (i, id) => Answer(heldHook!, i, id, "held"));
+            pressedHook = Services.Interop.HookFromAddress<InputQueryDelegate>((nint)InputData.Addresses.IsInputIdPressed.Value, (i, id) => Answer(pressedHook!, i, id, "pressed"));
+            downNoModHook = Services.Interop.HookFromAddress<InputQueryDelegate>((nint)InputData.Addresses.IsInputIdDownIgnoreGamepadModifier.Value, (i, id) => Answer(downNoModHook!, i, id, "down*"));
+            axisHook = Services.Interop.HookFromAddress<AxisQueryDelegate>((nint)InputData.Addresses.GetAxisInput.Value, OnAxis);
+            downHook.Enable(); heldHook.Enable(); pressedHook.Enable(); downNoModHook.Enable(); axisHook.Enable();
             inputHook.Enable();
         }
-        catch (Exception ex) { HookError = ex.Message; Services.Log.Error(ex, "ChocoboPilot could not hook the race input handler"); }
+        catch (Exception ex) { HookError = ex.Message; Services.Log.Error(ex, "ChocoboPilot could not hook the race input"); }
     }
 
-    // Runs inside the game's own race input step: let it read the player's keys, then overwrite the
-    // resulting intent with the pilot's. Turning the pilot off hands control straight back.
     private void OnHandleInput(RaceChocoboDirector* director)
     {
-        inputHook!.Original(director);
         HookCalls++;
-        var command = Control;
-        if (command == null || director == null) return;
+        inRaceInput = true;
+        try { inputHook!.Original(director); }
+        finally { inRaceInput = false; }
+    }
+
+    // What the pilot holds for one movement input, or null to leave the player's real key alone.
+    private bool? Wanted(int inputId)
+    {
+        var c = Control;
+        if (c == null) return null;
+        return inputId switch
+        {
+            MoveFore => c.Accelerate,
+            MoveBack or Jump => false,
+            MoveLeft or StrafeLeft => c.Turn == Turn.Left,
+            MoveRight or StrafeRight => c.Turn == Turn.Right,
+            _ => null,
+        };
+    }
+
+    private byte Answer(Hook<InputQueryDelegate> hook, InputData* input, int inputId, string kind)
+    {
+        if (!inRaceInput) return hook.Original(input, inputId);
         try
         {
-            director->IsAccelerating = command.Accelerate;
-            director->IsDecelerating = false;
-            director->IsTurningLeft = command.Turn == Turn.Left;
-            director->IsTurningRight = command.Turn == Turn.Right;
+            var key = kind + " " + inputId;
+            asked[key] = asked.GetValueOrDefault(key) + 1;
+            if (Wanted(inputId) is not { } held) return hook.Original(input, inputId);
+            var was = lastAnswer.GetValueOrDefault(inputId);
+            if (kind != "pressed") lastAnswer[inputId] = held;
+            return (byte)((kind == "pressed" ? held && !was : held) ? 1 : 0);
         }
-        catch (Exception ex) { Services.Log.Error(ex, "ChocoboPilot steering failed"); Control = null; }
+        catch (Exception ex) { Services.Log.Error(ex, "ChocoboPilot steering failed"); Control = null; return hook.Original(input, inputId); }
+    }
+
+    // Axis reads are only counted (shown in Diagnostics), never changed.
+    private int OnAxis(InputData* input, int axis)
+    {
+        var value = axisHook!.Original(input, axis);
+        if (inRaceInput) { var key = "axis " + axis; asked[key] = asked.GetValueOrDefault(key) + 1; }
+        return value;
     }
 
     public void Dispose()
     {
         Control = null;
-        inputHook?.Dispose();
+        foreach (var hook in new IDalamudHook?[] { axisHook, downNoModHook, pressedHook, heldHook, downHook, inputHook }) hook?.Dispose();
     }
 
     private void LoadSheets()
