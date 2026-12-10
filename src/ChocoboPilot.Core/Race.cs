@@ -47,7 +47,7 @@ public sealed record RaceRecord(DateTime FinishedUtc, string Track, int Place, i
 public enum Turn { None, Left, Right }
 
 // What the pilot wants this frame. UseAbility is a ChocoboRaceAbility row id (0 = none).
-public sealed record RaceCommand(bool Accelerate, Turn Turn, bool UseItem, uint UseAbility, string Reason)
+public sealed record RaceCommand(bool Accelerate, Turn Turn, bool UseItem, uint UseAbility, string Reason, bool Jump = false)
 {
     public static readonly RaceCommand Idle = new(false, Turn.None, false, 0, "");
 }

@@ -19,6 +19,8 @@ public sealed record PilotSettings
     public float ItemDelaySeconds { get; init; } = 1f;
     public bool UseAbilities { get; init; } = true;
     public bool Dodge { get; init; } = true;
+    // Jump over a trap or slow zone still in the way when it gets close, and up to the floating golden coffers.
+    public bool Jump { get; init; } = true;
     public bool Collect { get; init; } = true;
 }
 
@@ -51,6 +53,7 @@ public sealed class Pilot
     {
         lastItem = 0; itemSince = 0; lastAbilityTry = double.NegativeInfinity;
         dodging = null; dodgeTurn = Turn.None; harmedDuringDodge = false; wasHarmed = false;
+        lastJump = double.NegativeInfinity;
         Lather.Reset();
     }
 
@@ -67,11 +70,38 @@ public sealed class Pilot
         Lather.Observe(s, accelerate);
 
         var turn = p.Dodge || p.Collect ? Steer(s, p, leadSeconds, reasons) : Turn.None;
+        var jump = ShouldJump(s, p, leadSeconds, reasons);
         var useItem = ShouldUseItem(s, p);
         if (useItem) reasons.Add("item " + s.HeldItemKind);
         var ability = ChooseAbility(s, p);
         if (ability != 0) reasons.Add("ability " + ability);
-        return new(accelerate, turn, useItem, ability, string.Join("; ", reasons));
+        return new(accelerate, turn, useItem, ability, string.Join("; ", reasons), jump);
+    }
+
+    // How long before reaching something the jump starts (on top of the lead time), how long the button is
+    // held, how soon another jump may follow, and how far to the side something still counts as in our path.
+    public const float JumpLeadSeconds = .3f, JumpHoldSeconds = .15f, JumpCooldown = 1.2f, JumpLane = 2.2f;
+    private double lastJump = double.NegativeInfinity;
+
+    private bool ShouldJump(RaceSnapshot s, PilotSettings p, float leadSeconds, List<string> reasons)
+    {
+        if (!p.Jump) return false;
+        if (s.Now - lastJump < JumpHoldSeconds) { reasons.Add("jump"); return true; }
+        if (s.Now - lastJump < JumpCooldown || s.Speed < 3) return false;
+        var trigger = s.Speed * (leadSeconds + JumpLeadSeconds) + 1;
+        foreach (var o in s.Objects)
+        {
+            var hazard = p.Dodge && o.Kind is TrackObjectKind.Trap or TrackObjectKind.Slow;
+            var coffer = p.Collect && o.DataId == Knowledge.YellowCoffer;
+            if (!hazard && !coffer) continue;
+            var (ahead, side) = Geometry.Local(s.Position, s.Heading, o.Position);
+            var lane = o.Kind == TrackObjectKind.Slow ? SlowClearance * .6f : JumpLane;
+            if (ahead < .5f || ahead > trigger || MathF.Abs(side) > lane) continue;
+            lastJump = s.Now;
+            reasons.Add($"jump {(coffer ? "golden coffer" : o.Kind.ToString())} {ahead:0}y");
+            return true;
+        }
+        return false;
     }
 
     public static float StaminaNeeded(float progress, PilotSettings p) =>
@@ -114,10 +144,14 @@ public sealed class Pilot
                 // Keep the side chosen when the dodge started, so a hazard drifting across the centre line
                 // does not make the rider zig-zag into it.
                 var same = dodging is { } d && Vector3.Distance(d, threat.Position) < 2f;
-                var turn = same ? dodgeTurn : threatSide >= 0 ? Turn.Left : Turn.Right;
-                if (!same) { CloseDodge(s); dodging = threat.Position; dodgeTurn = turn; harmedDuringDodge = false; Lag.OnDodge(s.Now); }
-                reasons.Add($"dodge {threat.Kind} {threatAhead:0}y {(turn == Turn.Left ? "left" : "right")}");
-                return turn;
+                if (!same)
+                {
+                    var (turn, left, right) = ChooseSide(s, origin, reach, threat, threatSide);
+                    CloseDodge(s); dodging = threat.Position; dodgeTurn = turn; harmedDuringDodge = false; Lag.OnDodge(s.Now);
+                    dodgeCosts = $"L {left:0.0} / R {right:0.0}";
+                }
+                reasons.Add($"dodge {threat.Kind} {threatAhead:0}y {(dodgeTurn == Turn.Left ? "left" : "right")} ({dodgeCosts})");
+                return dodgeTurn;
             }
         }
         CloseDodge(s);
@@ -143,6 +177,41 @@ public sealed class Pilot
             }
         }
         return Turn.None;
+    }
+
+    // Crossing in front of a hazard (going round it on its own side) is riskier than stepping away, so its
+    // sideways distance counts half again.
+    public const float BlockedSidePenalty = 8f, PickupSideBonus = 4f, CrossingFactor = 1.5f;
+    private string dodgeCosts = "";
+
+    public static float ClearanceOf(TrackObjectKind kind) =>
+        kind switch { TrackObjectKind.Monster => MonsterClearance, TrackObjectKind.Slow => SlowClearance, _ => HazardClearance };
+
+    // Which way round a hazard: each side costs the sideways distance needed to clear it, plus a penalty if
+    // another hazard waits where we would end up, minus a bonus for a coffer or boost on that side.
+    // The cheaper side wins; on a tie, away from the hazard. Side is positive to the right.
+    public static (Turn Turn, float Left, float Right) ChooseSide(RaceSnapshot s, Vector3 origin, float reach, TrackObject threat, float threatSide)
+    {
+        var clearance = ClearanceOf(threat.Kind);
+        float Cost(int dir)
+        {
+            var move = MathF.Max(0, clearance + dir * threatSide);
+            var cost = MathF.Sign(threatSide) == dir ? move * CrossingFactor : move;
+            var landing = dir * MathF.Max(move, 1f);
+            foreach (var o in s.Objects)
+            {
+                if (ReferenceEquals(o, threat) || o.Kind == TrackObjectKind.Racer) continue;
+                var (ahead, side) = Geometry.Local(origin, s.Heading, o.Position);
+                if (ahead < -1 || ahead > reach * 1.3f) continue;
+                if (o.IsHazard && MathF.Abs(side - landing) < ClearanceOf(o.Kind)) cost += BlockedSidePenalty;
+                else if (o.Kind == TrackObjectKind.Pickup && MathF.Sign(side) == dir && MathF.Abs(side) <= PickupLane) cost -= PickupSideBonus;
+            }
+            return cost;
+        }
+        var left = Cost(-1);
+        var right = Cost(1);
+        var turn = MathF.Abs(left - right) < .01f ? (threatSide >= 0 ? Turn.Left : Turn.Right) : left < right ? Turn.Left : Turn.Right;
+        return (turn, left, right);
     }
 
     // A hazard between us and the pickup, on the pickup's side of the lane.

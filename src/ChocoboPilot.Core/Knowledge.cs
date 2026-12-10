@@ -12,6 +12,8 @@ public static class Knowledge
     // The track's own objects have no name in the client data, so they are known by id:
     // yellow coffer, blue coffer, speed boost, stamina refill.
     public static readonly IReadOnlySet<uint> Pickups = new HashSet<uint> { 2005024, 2005025, 2005038, 2005041 };
+    // The yellow (golden) coffer floats: it is only reached with a jump.
+    public const uint YellowCoffer = 2005024;
 
     // ChocoboRaceStatus rows (bits of the racer's status flags).
     public const int Tireless = 3, Heavy = 6, Frenzied = 7, Lamed = 8, SuperSprinting = 23;
