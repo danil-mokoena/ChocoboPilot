@@ -153,6 +153,15 @@ Test("Queue: open the Duty Finder, join, accept the pop, close the results, queu
     Assert(loop.Next(Idle(95), s) == LoopAction.OpenDutyFinder);
 });
 
+Test("Track objects without a name are known by id: coffers, boosts and stamina are pickups, traps stay traps", () =>
+{
+    foreach (var id in new uint[] { 2005024, 2005025, 2005038, 2005041 })
+        Assert(Knowledge.Classify(id, "", false) == TrackObjectKind.Pickup, id.ToString());
+    Assert(Knowledge.Classify(2005040, "", false) == TrackObjectKind.Trap);
+    Assert(Knowledge.Classify(2005039, "", false) == TrackObjectKind.Slow);
+    Assert(Knowledge.Classify(2009999, "", false) == null);
+});
+
 Test("Join is never pressed unless a chocobo race is ticked; after two tries the loop waits for the player", () =>
 {
     var loop = new RaceLoop();

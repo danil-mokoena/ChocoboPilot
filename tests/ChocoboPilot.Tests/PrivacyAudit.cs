@@ -27,10 +27,16 @@ internal static class PrivacyAudit
                 Require(file == "MainWindow.cs" && Regex.Matches(source, "OpenLink\\(").Count == 1
                     && source.Contains("if (Dalamud.Interface.Components.ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heart, \"Buy my cat a treat\"))\n            Dalamud.Utility.Util.OpenLink(\"https://ko-fi.com/mokoena\");"),
                     "Browser must be opened only by the reviewed Ko-fi button");
-            // The only hook is the race director's input handler, and only RaceGame.cs may create hooks.
+            // Reviewed hooks only, all in RaceGame.cs: the race director's input step, and the input system's
+            // "is this input held" queries, whose answers change only while that step runs.
             if (source.Contains("HookFromAddress") || source.Contains("HookFromSignature"))
-                Require(file == "RaceGame.cs" && Regex.Matches(source, "HookFromAddress").Count == 1 && !source.Contains("HookFromSignature")
-                    && source.Contains("RaceChocoboDirector.Addresses.HandleInput.Value"), "Unreviewed hook: " + path);
+            {
+                var allowed = new[] { "RaceChocoboDirector.Addresses.HandleInput.Value", "InputData.Addresses.IsInputIdDown.Value", "InputData.Addresses.IsInputIdHeld.Value",
+                    "InputData.Addresses.IsInputIdPressed.Value", "InputData.Addresses.IsInputIdDownIgnoreGamepadModifier.Value", "InputData.Addresses.GetAxisInput.Value" };
+                var hooks = Regex.Matches(source, @"HookFromAddress<\w+>\(\(nint\)([\w.]+)").Select(m => m.Groups[1].Value).ToArray();
+                Require(file == "RaceGame.cs" && !source.Contains("HookFromSignature") && hooks.Length == Regex.Matches(source, "HookFromAddress").Count
+                    && hooks.Order().SequenceEqual(allowed.Order()), "Unreviewed hook: " + path);
+            }
         }
     }
 
