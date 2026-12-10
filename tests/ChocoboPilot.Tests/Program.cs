@@ -43,6 +43,17 @@ Test("A trap straight ahead and slightly right is dodged to the left, and the si
     Assert(second.Turn == Turn.Left, second.Reason);
 });
 
+Test("Slow zones are wide: dodged from farther out and with more room than a trap; speed panels are steered onto", () =>
+{
+    // 5 y to the side and 20 y ahead at 12 y/s: a trap there is ignored, a slow panel is not.
+    Assert(new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Trap, -5, 20)]), defaults, 0).Turn == Turn.None, "trap out of lane");
+    var slow = new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Slow, -5, 20)]), defaults, 0);
+    Assert(slow.Turn == Turn.Left && slow.Reason.Contains("Slow"), slow.Reason);
+    Assert(Knowledge.Classify(2005039, "", false) == TrackObjectKind.Slow && Knowledge.Classify(2005038, "", false) == TrackObjectKind.Pickup);
+    var boost = new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Pickup, 4, 15)]), defaults, 0);
+    Assert(boost.Turn != Turn.None && boost.Reason.Contains("collect"), boost.Reason);
+});
+
 Test("Hazards outside the lane, behind, or beyond reach are ignored", () =>
 {
     var pilot = new Pilot();
@@ -86,19 +97,78 @@ Test("Items wait a moment after pickup; stamina items wait for low stamina", () 
     var cure = new Pilot();
     cure.Decide(Snap(now: 0, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .9f), defaults, 0);
     Assert(!cure.Decide(Snap(now: 5, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .9f), defaults, 0).UseItem, "stamina is full");
+    Assert(!cure.Decide(Snap(now: 5.5, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .55f), defaults, 0).UseItem, "not low yet");
     Assert(cure.Decide(Snap(now: 6, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .4f), defaults, 0).UseItem);
+    var full = new Pilot();
+    full.Decide(Snap(now: 8, progress: .9f, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .95f), defaults, 0);
+    Assert(!full.Decide(Snap(now: 9.5, progress: .9f, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .95f), defaults, 0).UseItem, "no room at the end");
+    Assert(full.Decide(Snap(now: 10, progress: .9f, item: 5, kind: ItemKind.Stamina, canUse: true, stamina: .8f), defaults, 0).UseItem, "room at the end");
     Assert(!new Pilot().Decide(Snap(now: 99, item: 3, canUse: false), defaults, 0).UseItem, "game says no");
 });
 
-Test("Abilities: only active, unused and ready ones, after the start, with stamina to spare", () =>
+Test("Abilities: only active, unused and ready ones, after the start; retries are throttled", () =>
 {
-    RaceAbility[] abilities = [new(7, false, false, true), new(9, true, true, true), new(12, true, false, true)];
+    // 22 Choco Silence (any time); 9 Esuna used already; 2 Dash marked passive by the sheet.
+    RaceAbility[] abilities = [new(2, false, false, true), new(9, true, true, true), new(22, true, false, true)];
     Assert(new Pilot().Decide(Snap(progress: .02f, abilities: abilities), defaults, 0).UseAbility == 0, "too early");
-    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .5f, abilities: abilities), defaults, 0).UseAbility == 0, "stamina low");
     var pilot = new Pilot();
-    Assert(pilot.Decide(Snap(progress: .3f, stamina: .9f, abilities: abilities), defaults, 0).UseAbility == 12);
-    Assert(pilot.Decide(Snap(now: 11, progress: .3f, stamina: .9f, abilities: abilities), defaults, 0).UseAbility == 0, "retry throttled");
-    Assert(new Pilot().Decide(Snap(progress: .8f, stamina: .3f, abilities: abilities), defaults, 0).UseAbility == 12, "late race");
+    Assert(pilot.Decide(Snap(progress: .3f, stamina: .5f, abilities: abilities), defaults, 0).UseAbility == 22);
+    Assert(pilot.Decide(Snap(now: 11, progress: .3f, stamina: .5f, abilities: abilities), defaults, 0).UseAbility == 0, "retry throttled");
+    Assert(new Pilot().Decide(Snap(progress: .3f, abilities: [new(28, false, false, true)]), defaults, 0).UseAbility == 0, "passive never");
+});
+
+Test("Choco Cure waits for a low bar (no healing wasted), or for the final stretch if there is room for it", () =>
+{
+    RaceAbility[] cure = [new(6, true, false, true)]; // Choco Cure III, 12 %
+    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .94f, abilities: cure), defaults, 0).UseAbility == 0, "nearly full: the old bug");
+    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .6f, abilities: cure), defaults, 0).UseAbility == 0, "not low yet");
+    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .3f, abilities: cure), defaults, 0).UseAbility == 6, "low bar");
+    Assert(new Pilot().Decide(Snap(progress: .9f, stamina: .8f, abilities: cure), defaults, 0).UseAbility == 6, "final stretch, room for 12 %");
+    Assert(new Pilot().Decide(Snap(progress: .9f, stamina: .95f, abilities: cure), defaults, 0).UseAbility == 0, "no room even at the end");
+    Assert(new Pilot().Decide(Snap(progress: .3f, stamina: .5f, abilities: cure), defaults with { CureAt = .5f }, 0).UseAbility == 6, "slider");
+});
+
+Test("Situational abilities wait for their moment: cleanses on the matching effect, Steal empty-handed, Super Sprint at the end", () =>
+{
+    RaceSnapshot With(float progress = .3f, uint statuses = 0, bool harmed = false, byte item = 0, params RaceAbility[] a) =>
+        Snap(progress: progress, harmed: harmed, item: item, abilities: a) with { Statuses = statuses };
+    RaceAbility A(uint id) => new(id, true, false, true);
+    Assert(!Pilot.Worth(13, With(), defaults) && Pilot.Worth(13, With(statuses: 1u << Knowledge.Frenzied), defaults), "Calm on Frenzied");
+    Assert(!Pilot.Worth(11, With(), defaults) && Pilot.Worth(11, With(statuses: 1u << Knowledge.Heavy), defaults), "Ease on Heavy");
+    Assert(!Pilot.Worth(8, With(), defaults) && Pilot.Worth(8, With(harmed: true), defaults), "Esuna when harmed");
+    Assert(Pilot.Worth(20, With(), defaults) && !Pilot.Worth(20, With(item: 3), defaults), "Steal empty-handed");
+    Assert(!Pilot.Worth(58, With(), defaults) && Pilot.Worth(58, With(progress: .9f), defaults), "Super Sprint at the end");
+    Assert(!Pilot.Worth(51, With(), defaults), "Paradigm Shift is left to the player");
+    Assert(new Pilot().Decide(With(.3f, 0, false, 0, A(13), A(22)), defaults, 0).UseAbility == 22, "skips the one not worth it yet");
+});
+
+Test("Lathered: the pilot lets go while the HUD shows it, coasts a moment, then sprints again; not in the final stretch", () =>
+{
+    var pilot = new Pilot();
+    var fresh = Snap(now: 10, progress: .3f, stamina: .95f) with { Lathered = false };
+    Assert(pilot.Decide(fresh, defaults, 0).Accelerate);
+    var lathered = pilot.Decide(Snap(now: 11, progress: .3f, stamina: .9f) with { Lathered = true }, defaults, 0);
+    Assert(!lathered.Accelerate && lathered.Reason.Contains("lathered"), lathered.Reason);
+    Assert(!pilot.Decide(Snap(now: 11.5, progress: .3f, stamina: .9f) with { Lathered = false }, defaults, 0).Accelerate, "coasts a moment");
+    Assert(pilot.Decide(Snap(now: 12.5, progress: .3f, stamina: .9f) with { Lathered = false }, defaults, 0).Accelerate, "back on the gas");
+    Assert(pilot.Decide(Snap(now: 13, progress: .9f, stamina: .5f) with { Lathered = true }, defaults, 0).Accelerate, "final stretch spends it all");
+    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true, Statuses = 1u << Knowledge.Tireless }, defaults, 0).Accelerate, "tireless");
+    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true }, defaults with { AvoidLathered = false }, 0).Accelerate, "switch off");
+});
+
+Test("Lathered without a readable HUD: stamina draining far faster than the calmest sprint means ease off", () =>
+{
+    var pilot = new Pilot();
+    var now = 10.0; var stamina = 1f;
+    RaceCommand Step(float drainPerSecond)
+    {
+        now += .1; stamina -= drainPerSecond * .1f;
+        return pilot.Decide(Snap(now: now, progress: .3f, stamina: stamina), defaults, 0);
+    }
+    for (var i = 0; i < 30; i++) Assert(Step(.01f).Accelerate, "calm sprint " + i);
+    var eased = false;
+    for (var i = 0; i < 10 && !eased; i++) eased = !Step(.03f).Accelerate;
+    Assert(eased && pilot.Lather.Easings == 1, "three times the calm drain");
 });
 
 Test("Lag compensation: a hit during a dodge raises the lead; clean dodges lower it slowly", () =>
