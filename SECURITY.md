@@ -13,10 +13,11 @@ It never reads character names, chat, account or content identifiers.
 **What it stores.** Only in its own Dalamud configuration file: your settings, the learned lead time and the last 30 races (time, track, place, experience gained, lead time).
 
 **What it does in the game.** Only after you press *Start* (or use `/chocobopilot start`). Loading the plugin, logging in, entering a track or changing zones never starts it; *Stop*, `/chocobopilot stop`, logout, the rank target or the race limit end it.
-- On a track, it writes the race's own intent flags (accelerate, turn left, turn right) inside the game's race input step. No keyboard input is simulated, no window messages are sent, and the game window is never brought to the front. Turning it off hands control straight back to you.
+- On a track, while the game runs the race's own input step, the game asks its input system whether forward, back, left, right or jump are held; ChocoboPilot answers those questions with the pilot's choice. Outside that step every answer is the real keyboard's, so menus, chat and everything else are untouched. No keyboard input is simulated, no window messages are sent, and the game window is never brought to the front. Stopping hands control straight back to you.
+- Opens the Duty Finder on the race roulette you picked, and presses Join only when everything ticked is a chocobo race.
 - Uses the held item and the chocobo's active abilities through the race director, after the game's own "can I use this?" check.
 - Optionally (on by default) opens the Duty Finder on the race you picked, presses Join, accepts the duty pop and closes the results window.
 
 The *Diagnostics* page can hold one steering command for one second on a track, to check that control reaches the game.
 
-**Checks.** `build.ps1` runs the tests and a privacy audit of the source and the compiled binaries: no network, file, process, registry, native or dynamic-loading APIs, no simulated OS input (`SendInput`, `SendMessage`, `PostMessage`, `SetForegroundWindow`), a single reviewed hook (the race director's input handler), no account identifiers, every text translated in all six languages.
+**Checks.** `build.ps1` runs the tests and a privacy audit of the source and the compiled binaries: no network, file, process, registry, native or dynamic-loading APIs, no simulated OS input (`SendInput`, `SendMessage`, `PostMessage`, `SetForegroundWindow`), only reviewed hooks (the race director's input step and the input system's "is this held" queries, changed only inside that step), no account identifiers, every text translated in all six languages.
