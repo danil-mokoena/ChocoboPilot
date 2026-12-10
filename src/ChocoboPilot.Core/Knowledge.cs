@@ -9,6 +9,9 @@ public static class Knowledge
     public const uint PurpleSlow = 2005039;
     public static readonly IReadOnlySet<uint> Monsters = new HashSet<uint> { 3595, 3596 };
     public const uint Racer = 3705;
+    // The track's own objects have no name in the client data, so they are known by id:
+    // yellow coffer, blue coffer, speed boost, stamina refill.
+    public static readonly IReadOnlySet<uint> Pickups = new HashSet<uint> { 2005024, 2005025, 2005038, 2005041 };
 
     public static TrackObjectKind? Classify(uint dataId, string englishName, bool battleNpc)
     {
@@ -16,6 +19,7 @@ public static class Knowledge
         if (dataId == PurpleSlow) return TrackObjectKind.Slow;
         if (dataId == Racer) return TrackObjectKind.Racer;
         if (Monsters.Contains(dataId)) return TrackObjectKind.Monster;
+        if (Pickups.Contains(dataId)) return TrackObjectKind.Pickup;
         var name = englishName.ToLowerInvariant();
         if (name.Length == 0) return null;
         if (name.Contains("trap")) return TrackObjectKind.Trap;
