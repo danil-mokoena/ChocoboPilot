@@ -19,6 +19,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool UseAbilities { get; set; } = true;
     public bool Dodge { get; set; } = true;
     public bool Collect { get; set; } = true;
+    public bool Jump { get; set; } = true;
 
     // Lag compensation: learned from dodges (AutoLead) or fixed by the slider.
     public bool AutoLead { get; set; } = true;
@@ -42,7 +43,7 @@ public sealed class Configuration : IPluginConfiguration
     public PilotSettings Pilot() => new()
     {
         Sprint = Sprint, StaminaReserve = Math.Clamp(StaminaReserve, 0, 1), UseItems = UseItems,
-        UseAbilities = UseAbilities, Dodge = Dodge, Collect = Collect,
+        UseAbilities = UseAbilities, Dodge = Dodge, Collect = Collect, Jump = Jump,
         AvoidLathered = AvoidLathered, CureAt = Math.Clamp(CureAt, .05f, .9f),
     };
 

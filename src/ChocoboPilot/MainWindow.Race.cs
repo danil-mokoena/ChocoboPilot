@@ -136,6 +136,9 @@ internal sealed partial class MainWindow
         if (ImGui.Checkbox(L.T("Desviar de armadilhas, lentidão e monstros"), ref dodge)) { config.Dodge = dodge; changed = true; }
         var collect = config.Collect;
         if (ImGui.Checkbox(L.T("Ir buscar baús e bônus"), ref collect)) { config.Collect = collect; changed = true; }
+        var jump = config.Jump;
+        if (ImGui.Checkbox(L.T("Pular"), ref jump)) { config.Jump = jump; changed = true; }
+        Help(L.T("Pula por cima de armadilhas e lentidão que ainda estejam no caminho quando chegam perto, e pula para pegar os baús dourados, que ficam no ar."));
         Help(L.T("Só quando não há perigo no caminho. Desviar sempre vem antes de pegar."));
         var markers = config.ShowMarkers;
         if (ImGui.Checkbox(L.T("Marcar a pista"), ref markers)) { config.ShowMarkers = markers; changed = true; }

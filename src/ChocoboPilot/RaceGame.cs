@@ -27,10 +27,12 @@ internal sealed unsafe partial class RaceGame : IDisposable
     private readonly Hook<AxisQueryDelegate>? axisHook;
 
     // Movement InputIds (FFXIVClientStructs InputId): forward, back, left, right, strafe left, strafe right, jump.
-    private const int MoveFore = 321, MoveBack = 322, MoveLeft = 323, MoveRight = 324, StrafeLeft = 325, StrafeRight = 326, Jump = 348;
+    private const int MoveFore = 321, MoveBack = 322, MoveLeft = 323, MoveRight = 324, StrafeLeft = 325, StrafeRight = 326, Jump = 348, PadJump = 526;
+    private static readonly int[] Steered = [MoveFore, MoveBack, MoveLeft, MoveRight, StrafeLeft, StrafeRight, Jump, PadJump];
     // True only while the game runs the race's own input step; the key answers are changed only then.
     private bool inRaceInput;
-    private readonly Dictionary<int, bool> lastAnswer = [];
+    // What the pilot held during the previous race input step: "pressed" means held now and not then.
+    private readonly Dictionary<int, bool> heldBefore = [];
     private readonly Dictionary<string, int> asked = [];
     public IReadOnlyDictionary<string, int> AskedInRace => asked;
     private readonly Dictionary<byte, (string Name, ItemKind Kind)> items = [];
@@ -73,7 +75,11 @@ internal sealed unsafe partial class RaceGame : IDisposable
         HookCalls++;
         inRaceInput = true;
         try { inputHook!.Original(director); }
-        finally { inRaceInput = false; }
+        finally
+        {
+            inRaceInput = false;
+            foreach (var id in Steered) heldBefore[id] = Wanted(id) == true;
+        }
     }
 
     // What the pilot holds for one movement input, or null to leave the player's real key alone.
@@ -84,7 +90,8 @@ internal sealed unsafe partial class RaceGame : IDisposable
         return inputId switch
         {
             MoveFore => c.Accelerate,
-            MoveBack or Jump => false,
+            MoveBack => false,
+            Jump or PadJump => c.Jump,
             MoveLeft or StrafeLeft => c.Turn == Turn.Left,
             MoveRight or StrafeRight => c.Turn == Turn.Right,
             _ => null,
@@ -99,9 +106,7 @@ internal sealed unsafe partial class RaceGame : IDisposable
             var key = kind + " " + inputId;
             asked[key] = asked.GetValueOrDefault(key) + 1;
             if (Wanted(inputId) is not { } held) return hook.Original(input, inputId);
-            var was = lastAnswer.GetValueOrDefault(inputId);
-            if (kind != "pressed") lastAnswer[inputId] = held;
-            return (byte)((kind == "pressed" ? held && !was : held) ? 1 : 0);
+            return (byte)((kind == "pressed" ? held && !heldBefore.GetValueOrDefault(inputId) : held) ? 1 : 0);
         }
         catch (Exception ex) { Services.Log.Error(ex, "ChocoboPilot steering failed"); Control = null; return hook.Original(input, inputId); }
     }
