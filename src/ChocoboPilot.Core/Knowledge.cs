@@ -1,0 +1,39 @@
+namespace ChocoboPilot.Core;
+
+// Facts about the race tracks. Object ids are game data ids (EventObj / BattleNpc base ids) seen on the
+// three tracks; anything not listed is classified from its English name and shown in Diagnostics so the
+// lists can be completed after a few races.
+public static class Knowledge
+{
+    public const uint RedTrap = 2005040;
+    public const uint PurpleSlow = 2005039;
+    public static readonly IReadOnlySet<uint> Monsters = new HashSet<uint> { 3595, 3596 };
+    public const uint Racer = 3705;
+
+    public static TrackObjectKind? Classify(uint dataId, string englishName, bool battleNpc)
+    {
+        if (dataId == RedTrap) return TrackObjectKind.Trap;
+        if (dataId == PurpleSlow) return TrackObjectKind.Slow;
+        if (dataId == Racer) return TrackObjectKind.Racer;
+        if (Monsters.Contains(dataId)) return TrackObjectKind.Monster;
+        var name = englishName.ToLowerInvariant();
+        if (name.Length == 0) return null;
+        if (name.Contains("trap")) return TrackObjectKind.Trap;
+        if (name.Contains("coffer") || name.Contains("treasure") || name.Contains("chest") || name.Contains("gysahl")
+            || name.Contains("boost") || name.Contains("dash panel")) return TrackObjectKind.Pickup;
+        if (battleNpc && !name.Contains("chocobo")) return TrackObjectKind.Monster;
+        return null;
+    }
+
+    public static ItemKind ClassifyItem(string englishName)
+    {
+        var name = englishName.ToLowerInvariant();
+        if (name.Length == 0) return ItemKind.Unknown;
+        if (name.Contains("cure") || name.Contains("ether") || name.Contains("stamina") || name.Contains("heal")) return ItemKind.Stamina;
+        if (name.Contains("dash") || name.Contains("speed") || name.Contains("haste") || name.Contains("sprint")) return ItemKind.Speed;
+        if (name.Contains("reflect") || name.Contains("shield") || name.Contains("protect") || name.Contains("barrier")) return ItemKind.Shield;
+        if (name.Contains("meteor") || name.Contains("silence") || name.Contains("drain") || name.Contains("heavy")
+            || name.Contains("ice") || name.Contains("stun") || name.Contains("paralysis") || name.Contains("slow")) return ItemKind.Attack;
+        return ItemKind.Unknown;
+    }
+}
