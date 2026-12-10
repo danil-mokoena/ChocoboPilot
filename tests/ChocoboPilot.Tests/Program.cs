@@ -43,6 +43,19 @@ Test("A trap straight ahead and slightly right is dodged to the left, and the si
     Assert(second.Turn == Turn.Left, second.Reason);
 });
 
+Test("Dodge side is weighed: both directions happen, a coffer pulls the dodge its way, a second hazard pushes it away", () =>
+{
+    // x < 0 is to the right when facing +Z.
+    var right = Obj(TrackObjectKind.Trap, -.5f, 12);
+    var left = Obj(TrackObjectKind.Trap, .5f, 12);
+    Assert(new Pilot().Decide(Snap(objects: [right]), defaults, 0).Turn == Turn.Left, "trap slightly right: go left");
+    Assert(new Pilot().Decide(Snap(objects: [left]), defaults, 0).Turn == Turn.Right, "trap slightly left: go right");
+    var coffer = new Pilot().Decide(Snap(objects: [right, Obj(TrackObjectKind.Pickup, -5, 16)]), defaults, 0);
+    Assert(coffer.Turn == Turn.Right, "coffer on the right is worth the longer way: " + coffer.Reason);
+    var blocked = new Pilot().Decide(Snap(objects: [left, Obj(TrackObjectKind.Trap, -3.5f, 15)]), defaults, 0);
+    Assert(blocked.Turn == Turn.Left, "another trap waits on the right: " + blocked.Reason);
+});
+
 Test("Slow zones are wide: dodged from farther out and with more room than a trap; speed panels are steered onto", () =>
 {
     // 5 y to the side and 20 y ahead at 12 y/s: a trap there is ignored, a slow panel is not.
@@ -52,6 +65,23 @@ Test("Slow zones are wide: dodged from farther out and with more room than a tra
     Assert(Knowledge.Classify(2005039, "", false) == TrackObjectKind.Slow && Knowledge.Classify(2005038, "", false) == TrackObjectKind.Pickup);
     var boost = new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Pickup, 4, 15)]), defaults, 0);
     Assert(boost.Turn != Turn.None && boost.Reason.Contains("collect"), boost.Reason);
+});
+
+Test("Jumps: up to a golden coffer, over a trap still in the path; held briefly, then a cooldown; not for blue coffers", () =>
+{
+    TrackObject Id(uint id, TrackObjectKind kind, float x, float z) => new(kind, new Vector3(x, 0, z), id);
+    // 12 y/s and no lead: the jump starts about 12 × 0.3 + 1 = 4.6 y before.
+    var gold = new Pilot();
+    Assert(!gold.Decide(Snap(now: 10, objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 0, 8)]), defaults, 0).Jump, "still too far");
+    var jumped = gold.Decide(Snap(now: 10.3, objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 0, 4)]), defaults, 0);
+    Assert(jumped.Jump && jumped.Reason.Contains("golden coffer"), jumped.Reason);
+    Assert(gold.Decide(Snap(now: 10.4), defaults, 0).Jump, "button held a moment");
+    Assert(!gold.Decide(Snap(now: 10.6, objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 0, 3)]), defaults, 0).Jump, "cooldown");
+    Assert(!new Pilot().Decide(Snap(objects: [Id(2005025, TrackObjectKind.Pickup, 0, 4)]), defaults, 0).Jump, "blue coffer is on the ground");
+    var trap = new Pilot().Decide(Snap(objects: [Id(Knowledge.RedTrap, TrackObjectKind.Trap, .5f, 4)]), defaults, 0);
+    Assert(trap.Jump, trap.Reason);
+    Assert(!new Pilot().Decide(Snap(objects: [Id(Knowledge.RedTrap, TrackObjectKind.Trap, 3, 4)]), defaults, 0).Jump, "beside the path");
+    Assert(!new Pilot().Decide(Snap(objects: [Id(Knowledge.RedTrap, TrackObjectKind.Trap, 0, 4)]), defaults with { Jump = false }, 0).Jump, "switch off");
 });
 
 Test("Hazards outside the lane, behind, or beyond reach are ignored", () =>
