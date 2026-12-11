@@ -3,7 +3,7 @@
     "Author": "Mokoena",
     "Name": "ChocoboPilot",
     "InternalName": "ChocoboPilot",
-    "AssemblyVersion": "0.3.2.0",
+    "AssemblyVersion": "0.3.3.0",
     "Description": "Chocobo racing pilot: queues for the race you pick, sprints within its stamina budget, dodges traps, grabs coffers, uses items and abilities, and learns your lag. Nothing starts until you press Start. /chocobopilot",
     "Punchline": "Kweh to the finish line. By Mokoena.",
     "RepoUrl": "https://github.com/danil-mokoena/ChocoboPilot",
@@ -20,9 +20,9 @@
     "IsHide": false,
     "IsTestingExclusive": false,
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.2/ChocoboPilot-0.3.2-plugin.zip",
-    "DownloadLinkUpdate": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.2/ChocoboPilot-0.3.2-plugin.zip",
-    "DownloadLinkTesting": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.2/ChocoboPilot-0.3.2-plugin.zip",
-    "LastUpdate": 1796992921
+    "DownloadLinkInstall": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.3/ChocoboPilot-0.3.3-plugin.zip",
+    "DownloadLinkUpdate": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.3/ChocoboPilot-0.3.3-plugin.zip",
+    "DownloadLinkTesting": "https://github.com/danil-mokoena/ChocoboPilot/releases/download/v0.3.3/ChocoboPilot-0.3.3-plugin.zip",
+    "LastUpdate": 1797001971
   }
 ]
