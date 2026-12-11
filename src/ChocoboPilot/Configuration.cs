@@ -31,6 +31,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool Dodge { get; set; } = true;
     public bool Collect { get; set; } = true;
     public bool Jump { get; set; } = true;
+    // Goes back to the left/right answer used up to 0.3.2, for anyone whose race turns the other way.
+    public bool SwapTurnKeys { get; set; }
 
     // Lag compensation: learned from dodges (AutoLead) or fixed by the slider.
     public bool AutoLead { get; set; } = true;

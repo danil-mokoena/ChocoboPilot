@@ -14,7 +14,7 @@ internal sealed class RaceService : IDisposable
     private double lastItemTry = double.NegativeInfinity;
     private bool wasRacing;
     private (int Rank, int Experience, int Max)? atStart;
-    private (Turn Turn, bool Accelerate, double Until)? test;
+    private (Turn Turn, bool Accelerate, bool Jump, double Until)? test;
 
     public RaceGame Game { get; } = new();
     public RaceSnapshot? Snapshot { get; private set; }
@@ -65,7 +65,7 @@ internal sealed class RaceService : IDisposable
     private void OnLogout(int type, int code) => Stop(L.T("logout"));
 
     // Diagnostics: hold one input for a second while on a track, to check that steering reaches the game.
-    public void TestInput(Turn turn, bool accelerate) => test = (turn, accelerate, Now + 1);
+    public void TestInput(Turn turn, bool accelerate, bool jump = false) => test = (turn, accelerate, jump, Now + (jump ? .3 : 1));
 
     public void Update()
     {
@@ -75,11 +75,12 @@ internal sealed class RaceService : IDisposable
         if (racing && !wasRacing) OnRaceStart();
         if (!racing && wasRacing) OnRaceEnd();
         wasRacing = racing;
+        Game.SwapTurnKeys = config.SwapTurnKeys;
 
         if (test is { } t)
         {
             if (now > t.Until || !RaceGame.InRace) { test = null; Game.Control = null; }
-            else { Game.Control = new(t.Accelerate, t.Turn, false, 0, "test"); return; }
+            else { Game.Control = new(t.Accelerate, t.Turn, false, 0, "test", t.Jump); return; }
         }
 
         if (Armed && racing && Snapshot != null)

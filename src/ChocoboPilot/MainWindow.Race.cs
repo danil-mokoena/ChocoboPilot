@@ -140,6 +140,9 @@ internal sealed partial class MainWindow
         if (ImGui.Checkbox(L.T("Pular"), ref jump)) { config.Jump = jump; changed = true; }
         Help(L.T("Pula por cima de armadilhas e lentidão que ainda estejam no caminho quando chegam perto, e pula para pegar os baús dourados, que ficam no ar."));
         Help(L.T("Só quando não há perigo no caminho. Desviar sempre vem antes de pegar."));
+        var swap = config.SwapTurnKeys;
+        if (ImGui.Checkbox(L.T("Inverter esquerda/direita"), ref swap)) { config.SwapTurnKeys = swap; changed = true; }
+        Help(L.T("Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\"."));
         var markers = config.ShowMarkers;
         if (ImGui.Checkbox(L.T("Marcar a pista"), ref markers)) { config.ShowMarkers = markers; changed = true; }
         ImGui.SameLine(); Chip(L.T("armadilha"), TrackMarkers.TrapRed);

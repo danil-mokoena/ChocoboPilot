@@ -22,6 +22,8 @@ internal sealed partial class MainWindow
             if (ImGui.Button(L.T("Virar à direita"))) race.TestInput(Turn.Right, false);
             ImGui.SameLine();
             if (ImGui.Button(L.T("Acelerar"))) race.TestInput(Turn.None, true);
+            ImGui.SameLine();
+            if (ImGui.Button(L.T("Pular"))) race.TestInput(Turn.None, false, true);
         }
         EndCard();
 

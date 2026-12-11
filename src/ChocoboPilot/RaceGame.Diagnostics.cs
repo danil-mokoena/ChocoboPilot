@@ -48,7 +48,9 @@ internal sealed unsafe partial class RaceGame
         {
             s.AppendLine($"Pilot: speed {snap.Speed.ToString("0.0", inv)} y/s · heading {snap.Heading.ToString("0.00", inv)} · harmed {snap.Harmed} · decision: {race.Command.Reason}");
             var tc = race.TurnCheck;
-            s.AppendLine($"Turn keys: {(tc.Inverted ? "swapped" : "as expected")} · turned the expected way {tc.Agree}× · the other way {tc.Disagree}×");
+            s.AppendLine($"Turn keys: answered {(SwapTurnKeys ? "straight (setting)" : "crosswise (default since 0.3.3)")} · chocobo turned the way the pilot meant {tc.Agree}× · the other way {tc.Disagree}×{(tc.LooksSwapped ? " · looks swapped (hint only; curves add noise)" : "")}");
+            var jumpAsks = string.Join(", ", asked.Where(a => a.Key.StartsWith("outside")).Select(a => $"{a.Key}×{a.Value}"));
+            s.AppendLine($"Jump: answered outside the race step: {(jumpAsks.Length > 0 ? jumpAsks : "not asked yet")}");
             var w = race.Lather;
             s.AppendLine($"Lathered: HUD {snap.Lathered?.ToString() ?? "unknown"} (mark: {LatherMarkSource}) · drain {w.Rate?.ToString("0.0000", inv) ?? "-"}/s · calmest {w.CalmestRate?.ToString("0.0000", inv) ?? "-"}/s · eased off {w.Easings}×");
         }

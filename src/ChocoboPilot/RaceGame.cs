@@ -45,7 +45,12 @@ internal sealed unsafe partial class RaceGame : IDisposable
     private float speed, heading;
 
     // What the hook writes into the director each frame while the pilot drives. Null = the player drives.
-    public RaceCommand? Control { get; set; }
+    public RaceCommand? Control
+    {
+        get => control;
+        set { control = value; TrackJumpEdge(value); }
+    }
+    private RaceCommand? control;
     public string? HookError { get; }
     public bool HookActive => inputHook?.IsEnabled == true;
     public int HookCalls { get; private set; }
@@ -82,25 +87,67 @@ internal sealed unsafe partial class RaceGame : IDisposable
         }
     }
 
+    // In the race, answering "left" to the race's input step turned the chocobo right and the other way round
+    // (seen in game through 0.3.2: the rider went for purple panels and round the blue ones, and into a red
+    // panel on the side it meant to leave). So the race keys are answered crosswise. SwapTurnKeys (a setting,
+    // off by default) goes back to the straight answer, in case a game setting makes it differ for someone.
+    public bool SwapTurnKeys { get; set; }
+
     // What the pilot holds for one movement input, or null to leave the player's real key alone.
     private bool? Wanted(int inputId)
     {
         var c = Control;
         if (c == null) return null;
+        var leftKey = SwapTurnKeys ? Turn.Left : Turn.Right;
+        var rightKey = SwapTurnKeys ? Turn.Right : Turn.Left;
         return inputId switch
         {
             MoveFore => c.Accelerate,
             MoveBack => false,
             Jump or PadJump => c.Jump,
-            MoveLeft or StrafeLeft => c.Turn == Turn.Left,
-            MoveRight or StrafeRight => c.Turn == Turn.Right,
+            MoveLeft or StrafeLeft => c.Turn == leftKey,
+            MoveRight or StrafeRight => c.Turn == rightKey,
             _ => null,
         };
     }
 
+    // Jump is not read in the race's input step (the pilot never jumped through 0.3.2): the game's own movement
+    // code reads it, outside that step. So while the pilot drives on a track, the jump keys alone are answered
+    // there too; every other key, and every key off the track, stays the real keyboard's. "Pressed" is true on
+    // the frame the pilot starts a jump and the next one.
+    private uint jumpFrame;
+    private bool jumpWas;
+
+    private void TrackJumpEdge(RaceCommand? c)
+    {
+        var jumping = c?.Jump == true;
+        if (jumping && !jumpWas) jumpFrame = Frame();
+        jumpWas = jumping;
+    }
+
+    private static uint Frame()
+    {
+        var fw = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
+        return fw == null ? 0 : fw->FrameCounter;
+    }
+
+    private byte AnswerJumpOutside(Hook<InputQueryDelegate> hook, InputData* input, int inputId, string kind)
+    {
+        var c = Control;
+        if (c == null || (inputId != Jump && inputId != PadJump) || !InRace) return hook.Original(input, inputId);
+        var key = "outside " + kind + " " + inputId;
+        asked[key] = asked.GetValueOrDefault(key) + 1;
+        if (!c.Jump) return hook.Original(input, inputId);
+        return (byte)(kind != "pressed" || Frame() - jumpFrame <= 1 ? 1 : 0);
+    }
+
     private byte Answer(Hook<InputQueryDelegate> hook, InputData* input, int inputId, string kind)
     {
-        if (!inRaceInput) return hook.Original(input, inputId);
+        if (!inRaceInput)
+        {
+            try { return AnswerJumpOutside(hook, input, inputId, kind); }
+            catch (Exception ex) { Services.Log.Error(ex, "ChocoboPilot jump failed"); return hook.Original(input, inputId); }
+        }
         try
         {
             var key = kind + " " + inputId;
