@@ -56,6 +56,57 @@ Test("Dodge side is weighed: both directions happen, a coffer pulls the dodge it
     Assert(blocked.Turn == Turn.Left, "another trap waits on the right: " + blocked.Reason);
 });
 
+Test("Two panels in the left lane: the rider goes right and does not swing back left at the second one", () =>
+{
+    // x > 0 is to the left when facing +Z.
+    var pilot = new Pilot();
+    var near = Obj(TrackObjectKind.Slow, 3, 12);
+    var far = Obj(TrackObjectKind.Slow, 3, 20);
+    var first = pilot.Decide(Snap(objects: [near, far]), defaults, 0);
+    Assert(first.Turn == Turn.Right, first.Reason);
+    // Side by side, filling the lane.
+    var pair = new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Slow, 1.5f, 12), Obj(TrackObjectKind.Slow, 4.5f, 12)]), defaults, 0);
+    Assert(pair.Turn == Turn.Right, pair.Reason);
+    // Past the first one, after moving right, the second now reads about straight ahead: keep going right.
+    var second = pilot.Decide(Snap(now: 10.5, z: 13, objects: [Obj(TrackObjectKind.Slow, 3, 11.5f), Obj(TrackObjectKind.Slow, -.2f, 20)]), defaults, 0);
+    Assert(second.Turn == Turn.Right, second.Reason);
+});
+
+Test("Turn keys check: if holding left keeps turning the chocobo right, left and right are swapped", () =>
+{
+    var tc = new TurnCheck();
+    var t = 0.0;
+    void Sample(Turn key, float headingChange)
+    {
+        tc.Pressed(Snap(now: t), key);
+        t += .4;
+        tc.Observe(Snap(now: t) with { Heading = headingChange });
+        tc.Pressed(Snap(now: t), Turn.None);
+        t += .1;
+    }
+    Sample(Turn.Left, .2f);
+    Assert(!tc.Inverted && tc.Agree == 1, "left turned left");
+    Sample(Turn.Right, .01f); // too small to count
+    Assert(tc.Agree + tc.Disagree == 1);
+    Sample(Turn.Left, -.2f);
+    Sample(Turn.Right, .2f);
+    Assert(!tc.Inverted, "2 against 1 is not enough");
+    Sample(Turn.Left, -.2f);
+    Assert(tc.Inverted, "3 against 1");
+    Assert(tc.Map(Turn.Left) == Turn.Right && tc.Map(Turn.None) == Turn.None);
+    // Pilot output goes through it.
+    var pilot = new Pilot();
+    for (var i = 0; i < 4; i++)
+    {
+        pilot.TurnCheck.Pressed(Snap(now: t), Turn.Left); t += .4;
+        pilot.TurnCheck.Observe(Snap(now: t) with { Heading = -.2f }); pilot.TurnCheck.Pressed(Snap(now: t), Turn.None); t += .1;
+    }
+    var swapped = pilot.Decide(Snap(now: t, objects: [Obj(TrackObjectKind.Trap, -.5f, 12)]), defaults, 0);
+    Assert(swapped.Turn == Turn.Right && swapped.Reason.Contains("keys swapped"), swapped.Reason);
+    for (var i = 0; i < 12; i++) Sample(Turn.Left, .2f);
+    Assert(!tc.Inverted, "swings back on the same evidence");
+});
+
 Test("Slow zones are wide: dodged from farther out and with more room than a trap; speed panels are steered onto", () =>
 {
     // 5 y to the side and 20 y ahead at 12 y/s: a trap there is ignored, a slow panel is not.
