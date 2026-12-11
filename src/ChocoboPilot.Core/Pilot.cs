@@ -12,7 +12,8 @@ public sealed record PilotSettings
     public float FinalStretch { get; init; } = .85f;
     // Lathered: above a hidden speed (raised by Endurance) the chocobo burns stamina much faster. The pilot
     // lets go of the accelerator while it is lathered, so the speed settles just under that line.
-    public bool AvoidLathered { get; init; } = true;
+    // Off by default: it does what it says, but in races it lost more time than the stamina it saved.
+    public bool AvoidLathered { get; init; }
     // Choco Cure waits until the bar is at or below this (or for the final stretch).
     public float CureAt { get; init; } = .35f;
     public bool UseItems { get; init; } = true;
@@ -80,7 +81,9 @@ public sealed class Pilot
 
     // How long before reaching something the jump starts (on top of the lead time), how long the button is
     // held, how soon another jump may follow, and how far to the side something still counts as in our path.
-    public const float JumpLeadSeconds = .3f, JumpHoldSeconds = .15f, JumpCooldown = 1.2f, JumpLane = 2.2f;
+    // Golden coffers get a wider lane: the collect steering only lines up to within about a lane of them,
+    // and missing the jump means missing the coffer.
+    public const float JumpLeadSeconds = .3f, JumpHoldSeconds = .15f, JumpCooldown = .8f, JumpLane = 2.2f, CofferJumpLane = 3.2f;
     private double lastJump = double.NegativeInfinity;
 
     private bool ShouldJump(RaceSnapshot s, PilotSettings p, float leadSeconds, List<string> reasons)
@@ -95,7 +98,7 @@ public sealed class Pilot
             var coffer = p.Collect && o.DataId == Knowledge.YellowCoffer;
             if (!hazard && !coffer) continue;
             var (ahead, side) = Geometry.Local(s.Position, s.Heading, o.Position);
-            var lane = o.Kind == TrackObjectKind.Slow ? SlowClearance * .6f : JumpLane;
+            var lane = coffer ? CofferJumpLane : o.Kind == TrackObjectKind.Slow ? SlowClearance * .6f : JumpLane;
             if (ahead < .5f || ahead > trigger || MathF.Abs(side) > lane) continue;
             lastJump = s.Now;
             reasons.Add($"jump {(coffer ? "golden coffer" : o.Kind.ToString())} {ahead:0}y");
