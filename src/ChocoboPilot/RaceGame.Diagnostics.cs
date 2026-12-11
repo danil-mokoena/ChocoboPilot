@@ -46,6 +46,8 @@ internal sealed unsafe partial class RaceGame
         if (race.Snapshot is { } snap)
         {
             s.AppendLine($"Pilot: speed {snap.Speed.ToString("0.0", inv)} y/s · heading {snap.Heading.ToString("0.00", inv)} · harmed {snap.Harmed} · decision: {race.Command.Reason}");
+            var tc = race.TurnCheck;
+            s.AppendLine($"Turn keys: {(tc.Inverted ? "swapped" : "as expected")} · turned the expected way {tc.Agree}× · the other way {tc.Disagree}×");
             var w = race.Lather;
             s.AppendLine($"Lathered: HUD {snap.Lathered?.ToString() ?? "unknown"} (mark: {LatherMarkSource}) · drain {w.Rate?.ToString("0.0000", inv) ?? "-"}/s · calmest {w.CalmestRate?.ToString("0.0000", inv) ?? "-"}/s · eased off {w.Easings}×");
         }

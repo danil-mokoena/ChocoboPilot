@@ -26,6 +26,7 @@ internal sealed class RaceService : IDisposable
     public string StopReason => loop.StopReason;
     public LagCompensator Lag => pilot.Lag;
     public LatherWatch Lather => pilot.Lather;
+    public TurnCheck TurnCheck => pilot.TurnCheck;
     public double Now => clock.Elapsed.TotalSeconds;
 
     public RaceService(Configuration config)
