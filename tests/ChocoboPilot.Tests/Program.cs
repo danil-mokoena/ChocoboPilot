@@ -72,7 +72,7 @@ Test("Two panels in the left lane: the rider goes right and does not swing back 
     Assert(second.Turn == Turn.Right, second.Reason);
 });
 
-Test("Turn keys check: if holding left keeps turning the chocobo right, left and right are swapped", () =>
+Test("Turn keys check only reports: it notices left turning right, but never changes what the pilot sends", () =>
 {
     var tc = new TurnCheck();
     var t = 0.0;
@@ -85,26 +85,26 @@ Test("Turn keys check: if holding left keeps turning the chocobo right, left and
         t += .1;
     }
     Sample(Turn.Left, .2f);
-    Assert(!tc.Inverted && tc.Agree == 1, "left turned left");
+    Assert(!tc.LooksSwapped && tc.Agree == 1, "left turned left");
     Sample(Turn.Right, .01f); // too small to count
     Assert(tc.Agree + tc.Disagree == 1);
     Sample(Turn.Left, -.2f);
     Sample(Turn.Right, .2f);
-    Assert(!tc.Inverted, "2 against 1 is not enough");
+    Assert(!tc.LooksSwapped, "2 against 1 is not enough");
     Sample(Turn.Left, -.2f);
-    Assert(tc.Inverted, "3 against 1");
-    Assert(tc.Map(Turn.Left) == Turn.Right && tc.Map(Turn.None) == Turn.None);
-    // Pilot output goes through it.
+    Assert(tc.LooksSwapped, "3 against 1");
+    // The pilot's own choice is untouched, however the check reads.
     var pilot = new Pilot();
     for (var i = 0; i < 4; i++)
     {
         pilot.TurnCheck.Pressed(Snap(now: t), Turn.Left); t += .4;
         pilot.TurnCheck.Observe(Snap(now: t) with { Heading = -.2f }); pilot.TurnCheck.Pressed(Snap(now: t), Turn.None); t += .1;
     }
-    var swapped = pilot.Decide(Snap(now: t, objects: [Obj(TrackObjectKind.Trap, -.5f, 12)]), defaults, 0);
-    Assert(swapped.Turn == Turn.Right && swapped.Reason.Contains("keys swapped"), swapped.Reason);
+    Assert(pilot.TurnCheck.LooksSwapped);
+    var kept = pilot.Decide(Snap(now: t, objects: [Obj(TrackObjectKind.Trap, -.5f, 12)]), defaults, 0);
+    Assert(kept.Turn == Turn.Left, kept.Reason);
     for (var i = 0; i < 12; i++) Sample(Turn.Left, .2f);
-    Assert(!tc.Inverted, "swings back on the same evidence");
+    Assert(!tc.LooksSwapped, "swings back on the same evidence");
 });
 
 Test("Slow zones are wide: dodged from farther out and with more room than a trap; speed panels are steered onto", () =>
