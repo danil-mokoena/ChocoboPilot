@@ -74,10 +74,9 @@ public sealed class Pilot
         Lather.Observe(s, accelerate);
 
         var turn = p.Dodge || p.Collect ? Steer(s, p, leadSeconds, reasons) : Turn.None;
-        // The pilot decides in its own left/right; the check learns whether the race's keys agree.
+        // The turn check only watches and reports (Diagnostics): the track's own bends move the heading too, so
+        // it cannot tell swapped keys from a curve. Which race key means which side is settled in RaceGame.
         TurnCheck.Observe(s);
-        if (TurnCheck.Inverted) reasons.Add("keys swapped");
-        turn = TurnCheck.Map(turn);
         TurnCheck.Pressed(s, turn);
         var jump = ShouldJump(s, p, leadSeconds, reasons);
         TrackCoffers(s);
@@ -324,15 +323,14 @@ public sealed class Pilot
 
 // Checks in the race that the left/right keys turn the chocobo the way the pilot means. After a key has been
 // held a moment, the change in heading (worked out from movement, so it is in the same frame the pilot sees
-// the track in) says which way the chocobo actually turned. Heading grows when turning left. If the keys keep
-// turning it the other way, the pilot's left and right are swapped from then on; the verdict is kept between
-// races and can swing back on the same evidence. Track curves add noise, hence the votes and the margin.
+// the track in) says which way the chocobo actually turned. Heading grows when turning left. It only reports,
+// in Diagnostics: track curves move the heading as well, so it is a hint and never changes the keys.
 public sealed class TurnCheck
 {
     public const float HoldSeconds = .3f, MinTurn = .05f, MinSpeed = 5f;
     public const int Needed = 3, Cap = 20;
 
-    public bool Inverted { get; private set; }
+    public bool LooksSwapped { get; private set; }
     public int Agree { get; private set; }
     public int Disagree { get; private set; }
 
@@ -344,8 +342,6 @@ public sealed class TurnCheck
     // Between races only the sample in progress is dropped.
     public void Reset() { held = Turn.None; sampled = false; }
 
-    public Turn Map(Turn turn) => !Inverted || turn == Turn.None ? turn : turn == Turn.Left ? Turn.Right : Turn.Left;
-
     public void Observe(RaceSnapshot s)
     {
         if (held == Turn.None || sampled || s.Now - since < HoldSeconds) return;
@@ -355,11 +351,11 @@ public sealed class TurnCheck
         if (MathF.Abs(dh) < MinTurn) return;
         if (dh > 0 == (held == Turn.Left)) Agree++; else Disagree++;
         if (Agree + Disagree > Cap) { Agree = (Agree + 1) / 2; Disagree = (Disagree + 1) / 2; }
-        if (!Inverted && Disagree >= Needed && Disagree >= 3 * Agree) Inverted = true;
-        else if (Inverted && Agree >= Needed && Agree >= 3 * Disagree) Inverted = false;
+        if (!LooksSwapped && Disagree >= Needed && Disagree >= 3 * Agree) LooksSwapped = true;
+        else if (LooksSwapped && Agree >= Needed && Agree >= 3 * Disagree) LooksSwapped = false;
     }
 
-    // The key actually sent this frame (after Map).
+    // The side the pilot meant this frame.
     public void Pressed(RaceSnapshot s, Turn key)
     {
         if (key == held) return;
