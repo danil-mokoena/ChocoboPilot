@@ -22,6 +22,7 @@ internal sealed unsafe partial class RaceGame
         s.AppendLine($"Conditions: racing {InRace} · queued {Queued} · duty finder {DutyFinderOpen} · pop {PopVisible} · results {ResultsVisible}");
         var cf = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentContentsFinder.Instance();
         if (cf != null) s.AppendLine($"Duty Finder: ticked [{string.Join(", ", Ticked().Select(t => $"{t.ContentType} {t.Id}"))}] · race ticked {RaceTicked()} · shown {cf->SelectedDuty.ContentType} {cf->SelectedDuty.Id} · roulette selected {cf->HasRouletteSelected}");
+        s.AppendLine($"Last queue step: {(LastQueueStep.Length == 0 ? "none" : LastQueueStep)}");
         s.AppendLine($"Races offered: {string.Join(", ", Duties.Select(d => $"{d.Id} {d.Name}{(d.Random ? " (default)" : "")}"))}");
         s.AppendLine($"Lead: {(int)(race.LeadSeconds * 1000)} ms (learned {race.Lag.LeadMs}, hits {race.Lag.Hits}, clean {race.Lag.CleanDodges})");
         if (Chocobo() is { } c) s.AppendLine($"Chocobo: rank {c.Rank} · exp {c.Experience}/{c.ExperienceMax} · sessions {c.Sessions}");

@@ -81,14 +81,21 @@ internal sealed unsafe partial class RaceGame
     }
 
     // Opens the Duty Finder on the chosen race roulette, the same as the game's own "open in Duty Finder" links.
+    // That link selects the race only when it opens the window: with the Duty Finder already open (say on the
+    // last thing the player queued for), it just brings the window forward. So an open Duty Finder with no race
+    // ticked is closed first, and the next try opens it on the race.
     public bool OpenDutyFinder(uint dutyId)
     {
         var duty = Duty(dutyId);
         var agent = AgentContentsFinder.Instance();
         if (duty == null || agent == null) return false;
+        if (DutyFinderOpen && !RaceTicked()) { agent->AgentInterface.Hide(); LastQueueStep = "closed the Duty Finder to reopen it on the race"; return true; }
         agent->OpenRouletteDuty((byte)duty.Id);
+        LastQueueStep = $"opened the Duty Finder on {duty.Id} {duty.Name}";
         return true;
     }
+
+    public string LastQueueStep { get; private set; } = "";
 
     // The Duty Finder's Join button, only with a chocobo race ticked.
     public bool Join()
