@@ -225,6 +225,15 @@ Test("Situational abilities wait for their moment: cleanses on the matching effe
     Assert(Pilot.Worth(20, With(), defaults) && !Pilot.Worth(20, With(item: 3), defaults), "Steal empty-handed");
     Assert(!Pilot.Worth(58, With(), defaults) && Pilot.Worth(58, With(progress: .9f), defaults), "Super Sprint at the end");
     Assert(!Pilot.Worth(51, With(), defaults), "Paradigm Shift is left to the player");
+    Assert(!Pilot.Worth(17, With(), defaults, pastFirstCoffer: false) && Pilot.Worth(17, With(), defaults, pastFirstCoffer: true), "Reflect after the first coffer");
+    // The pilot works out "past the first coffer" itself.
+    var pilot = new Pilot();
+    pilot.Decide(Snap(objects: [new(TrackObjectKind.Pickup, new Vector3(0, 0, 10), Knowledge.SilverCoffer)]), defaults, 0);
+    Assert(!pilot.PastFirstCoffer, "coffer still ahead");
+    pilot.Decide(Snap(now: 11, z: 14, objects: [new(TrackObjectKind.Pickup, new Vector3(0, 0, 10), Knowledge.SilverCoffer)]), defaults, 0);
+    Assert(pilot.PastFirstCoffer, "coffer behind");
+    var holding = new Pilot(); holding.Decide(Snap(item: 3), defaults, 0);
+    Assert(holding.PastFirstCoffer, "holding an item");
     Assert(new Pilot().Decide(With(.3f, 0, false, 0, A(13), A(22)), defaults, 0).UseAbility == 22, "skips the one not worth it yet");
 });
 
@@ -319,15 +328,15 @@ Test("Track objects without a name are known by id: coffers, boosts and stamina 
     Assert(Knowledge.Classify(2009999, "", false) == null);
 });
 
-Test("Join is never pressed unless a chocobo race is ticked; after two tries the loop waits for the player", () =>
+Test("Join is never pressed unless a chocobo race is ticked; after a few tries the loop waits for the player", () =>
 {
     var loop = new RaceLoop();
     var s = new LoopSettings();
     loop.Start();
     var open = Idle(0) with { DutyFinderOpen = true };
-    Assert(loop.Next(open, s) == LoopAction.OpenDutyFinder, "first: open it on the race again");
-    Assert(loop.Next(open with { Now = 4 }, s) == LoopAction.OpenDutyFinder, "second try");
-    for (var t = 8; t < 40; t += 4)
+    for (var i = 0; i < RaceLoop.SelectTries; i++)
+        Assert(loop.Next(open with { Now = i * 4 }, s) == LoopAction.OpenDutyFinder, "try " + i);
+    for (var t = RaceLoop.SelectTries * 4; t < 40; t += 4)
         Assert(loop.Next(open with { Now = t }, s) == LoopAction.None, $"waits at {t}");
     Assert(loop.WaitingForSelection, "says it is waiting");
     Assert(loop.Next(open with { Now = 44, RaceTicked = true }, s) == LoopAction.Join && !loop.WaitingForSelection, "player ticked a race");
