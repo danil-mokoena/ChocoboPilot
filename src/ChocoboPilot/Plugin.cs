@@ -18,6 +18,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         pluginInterface.Create<Services>();
         config = pluginInterface.GetPluginConfig() as Configuration ?? new();
+        if (config.Migrate()) config.Save();
         Localization.Apply(config.Language);
         race = new(config);
         window = new(config, race);

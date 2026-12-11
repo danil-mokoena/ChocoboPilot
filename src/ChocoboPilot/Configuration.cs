@@ -6,14 +6,25 @@ namespace ChocoboPilot;
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = CurrentVersion;
+    public const int CurrentVersion = 2;
+
+    // Version 2 (0.3.2): easing off while Lathered became opt-in. It worked, but races ended slower overall,
+    // so settings saved by 0.3.0/0.3.1 (where it was on by default) are switched off once.
+    public bool Migrate()
+    {
+        if (Version >= CurrentVersion) return false;
+        if (Version < 2) AvoidLathered = false;
+        Version = CurrentVersion;
+        return true;
+    }
     public string Language { get; set; } = "auto";
     public string Theme { get; set; } = "chocobo";
 
     // Driving.
     public bool Sprint { get; set; } = true;
     public float StaminaReserve { get; set; } = .55f;
-    public bool AvoidLathered { get; set; } = true;
+    public bool AvoidLathered { get; set; }
     public float CureAt { get; set; } = .35f;
     public bool UseItems { get; set; } = true;
     public bool UseAbilities { get; set; } = true;
