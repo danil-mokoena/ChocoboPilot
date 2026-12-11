@@ -132,5 +132,7 @@
   "ocupado com outra atividade": "他の行動中",
   "esperando: {0}": "待機中：{0}",
   "marque uma corrida de chocobo no Duty Finder": "コンテンツファインダーでチョコボレースを選択してください",
-  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "コンテンツファインダーでチョコボレースを選択してください。ChocoboPilotはレースが選択されているときだけ「参加申請」を押します。"
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "コンテンツファインダーでチョコボレースを選択してください。ChocoboPilotはレースが選択されているときだけ「参加申請」を押します。",
+  "Inverter esquerda/direita": "左右を入れ替える",
+  "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\".": "チョコボが逆方向に曲がる場合のみ（紫のパネルに向かい、青のパネルを避ける）。診断の「左に曲がる」で確認できます。"
 }

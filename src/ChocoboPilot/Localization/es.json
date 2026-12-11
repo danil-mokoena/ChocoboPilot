@@ -132,5 +132,7 @@
   "ocupado com outra atividade": "ocupado con otra actividad",
   "esperando: {0}": "esperando: {0}",
   "marque uma corrida de chocobo no Duty Finder": "marca una carrera de chocobos en el buscador de misiones",
-  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "marca una carrera de chocobos en el buscador de misiones; ChocoboPilot solo pulsa Unirse con una carrera marcada."
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "marca una carrera de chocobos en el buscador de misiones; ChocoboPilot solo pulsa Unirse con una carrera marcada.",
+  "Inverter esquerda/direita": "Invertir izquierda/derecha",
+  "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\".": "Solo si el chocobo gira hacia el lado equivocado (va hacia los paneles morados y esquiva los azules). Compruébalo en Diagnóstico con «Girar a la izquierda»."
 }

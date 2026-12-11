@@ -132,5 +132,7 @@
   "ocupado com outra atividade": "ocupado com outra atividade",
   "esperando: {0}": "esperando: {0}",
   "marque uma corrida de chocobo no Duty Finder": "marque uma corrida de chocobo no Duty Finder",
-  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada."
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.",
+  "Inverter esquerda/direita": "Inverter esquerda/direita",
+  "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\".": "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\"."
 }

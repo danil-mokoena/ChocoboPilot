@@ -132,5 +132,7 @@
   "ocupado com outra atividade": "busy with something else",
   "esperando: {0}": "waiting: {0}",
   "marque uma corrida de chocobo no Duty Finder": "tick a chocobo race in the Duty Finder",
-  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "tick a chocobo race in the Duty Finder; ChocoboPilot only presses Join with a race ticked."
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "tick a chocobo race in the Duty Finder; ChocoboPilot only presses Join with a race ticked.",
+  "Inverter esquerda/direita": "Swap left/right",
+  "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\".": "Only if the chocobo turns the wrong way (heads for purple panels and steers round blue ones). Check it in Diagnostics with \"Turn left\"."
 }

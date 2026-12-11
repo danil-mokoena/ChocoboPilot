@@ -132,5 +132,7 @@
   "ocupado com outra atividade": "occupé à autre chose",
   "esperando: {0}": "en attente : {0}",
   "marque uma corrida de chocobo no Duty Finder": "cochez une course de chocobos dans l'outil de mission",
-  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "cochez une course de chocobos dans l'outil de mission ; ChocoboPilot n'appuie sur S'inscrire que si une course est cochée."
+  "marque uma corrida de chocobo no Duty Finder; o ChocoboPilot só aperta Join com uma corrida marcada.": "cochez une course de chocobos dans l'outil de mission ; ChocoboPilot n'appuie sur S'inscrire que si une course est cochée.",
+  "Inverter esquerda/direita": "Inverser gauche/droite",
+  "Só se o chocobo virar para o lado errado (vai para cima dos painéis roxos e foge dos azuis). Confira em Diagnóstico com \"Virar à esquerda\".": "Seulement si le chocobo tourne du mauvais côté (fonce sur les panneaux violets et évite les bleus). Vérifiez dans Diagnostic avec « Tourner à gauche »."
 }
