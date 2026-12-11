@@ -15,7 +15,7 @@ public sealed record TrackObject(TrackObjectKind Kind, Vector3 Position, uint Da
 public enum ItemKind { Unknown, Stamina, Speed, Attack, Shield }
 
 // When an active race ability pays off. Passive ones are never used by hand.
-public enum AbilityRole { Passive, Dash, Cure, Esuna, Ease, Calm, Steal, ParadigmShift, SuperSprint, Anytime }
+public enum AbilityRole { Passive, Dash, Cure, Esuna, Ease, Calm, Steal, Reflect, ParadigmShift, SuperSprint, Anytime }
 
 public sealed record RaceAbility(uint Id, bool Active, bool Used, bool Ready);
 

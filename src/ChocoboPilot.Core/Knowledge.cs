@@ -21,7 +21,7 @@ public static class Knowledge
     // yellow coffer, blue coffer, speed boost, stamina refill.
     public static readonly IReadOnlySet<uint> Pickups = new HashSet<uint> { 2005024, 2005025, 2005038, 2005041 };
     // The yellow (golden) coffer floats: it is only reached with a jump.
-    public const uint YellowCoffer = 2005024;
+    public const uint YellowCoffer = 2005024, SilverCoffer = 2005025;
 
     // ChocoboRaceStatus rows (bits of the racer's status flags).
     public const int Tireless = 3, Heavy = 6, Frenzied = 7, Lamed = 8, SuperSprinting = 23;
@@ -37,7 +37,8 @@ public static class Knowledge
         >= 19 and <= 21 => AbilityRole.Steal,
         51 => AbilityRole.ParadigmShift,
         58 => AbilityRole.SuperSprint,
-        (>= 16 and <= 18) or (>= 22 and <= 27) or (>= 48 and <= 50) or (>= 52 and <= 57) => AbilityRole.Anytime,
+        >= 16 and <= 18 => AbilityRole.Reflect,
+        (>= 22 and <= 27) or (>= 48 and <= 50) or (>= 52 and <= 57) => AbilityRole.Anytime,
         _ => AbilityRole.Passive,
     };
 

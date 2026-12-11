@@ -33,8 +33,8 @@ public sealed record LoopSettings
 public sealed class RaceLoop
 {
     private const double Retry = 4;
-    // How many times the Duty Finder is opened on the race before leaving the ticking to the player.
-    public const int SelectTries = 2;
+    // How many times the Duty Finder is closed and reopened on the race before leaving the ticking to the player.
+    public const int SelectTries = 4;
     private int selectTries;
     private bool wasInRace;
     private double leftRaceAt = double.NegativeInfinity;

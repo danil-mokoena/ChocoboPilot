@@ -54,6 +54,7 @@ public sealed class Pilot
     public void Reset()
     {
         TurnCheck.Reset();
+        PastFirstCoffer = false;
         lastItem = 0; itemSince = 0; lastAbilityTry = double.NegativeInfinity;
         dodging = null; dodgeTurn = Turn.None; harmedDuringDodge = false; wasHarmed = false;
         lastJump = double.NegativeInfinity;
@@ -79,6 +80,7 @@ public sealed class Pilot
         turn = TurnCheck.Map(turn);
         TurnCheck.Pressed(s, turn);
         var jump = ShouldJump(s, p, leadSeconds, reasons);
+        TrackCoffers(s);
         var useItem = ShouldUseItem(s, p);
         if (useItem) reasons.Add("item " + s.HeldItemKind);
         var ability = ChooseAbility(s, p);
@@ -279,15 +281,33 @@ public sealed class Pilot
     private uint ChooseAbility(RaceSnapshot s, PilotSettings p)
     {
         if (!p.UseAbilities || s.Now - lastAbilityTry < 3 || s.Progress < .05f) return 0;
-        var ability = s.Abilities.FirstOrDefault(a => a.Active && !a.Used && a.Ready && Worth(a.Id, s, p));
+        var ability = s.Abilities.FirstOrDefault(a => a.Active && !a.Used && a.Ready && Worth(a.Id, s, p, PastFirstCoffer));
         if (ability == null) return 0;
         lastAbilityTry = s.Now;
         return ability.Id;
     }
 
-    // Each ability once per race, at the moment it pays off.
-    public static bool Worth(uint id, RaceSnapshot s, PilotSettings p) => Knowledge.RoleOf(id) switch
+    // Choco Reflect sends back what the others throw, and they only have something to throw once the first
+    // coffers are behind: holding an item ourselves, a coffer passed, or a third of the race run all count.
+    public const float ReflectFallbackProgress = .35f;
+    public bool PastFirstCoffer { get; private set; }
+
+    private void TrackCoffers(RaceSnapshot s)
     {
+        if (PastFirstCoffer) return;
+        if (s.HeldItem != 0 || s.Progress >= ReflectFallbackProgress) { PastFirstCoffer = true; return; }
+        foreach (var o in s.Objects)
+        {
+            if (o.DataId is not (Knowledge.YellowCoffer or Knowledge.SilverCoffer)) continue;
+            var (ahead, side) = Geometry.Local(s.Position, s.Heading, o.Position);
+            if (ahead is < -1 and > -15 && MathF.Abs(side) < 15) { PastFirstCoffer = true; return; }
+        }
+    }
+
+    // Each ability once per race, at the moment it pays off.
+    public static bool Worth(uint id, RaceSnapshot s, PilotSettings p, bool pastFirstCoffer = true) => Knowledge.RoleOf(id) switch
+    {
+        AbilityRole.Reflect => pastFirstCoffer,
         // A cure never goes to waste: only with room for all of it, and only when the bar is low
         // or in the final stretch (its last chance to be used at all).
         AbilityRole.Cure => s.Stamina <= 1 - Knowledge.CureAmount(id) && (s.Stamina <= p.CureAt || s.Progress >= p.FinalStretch),
