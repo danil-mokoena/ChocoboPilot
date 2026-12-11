@@ -49,9 +49,11 @@ public sealed class Pilot
 
     public LagCompensator Lag { get; } = new();
     public LatherWatch Lather { get; } = new();
+    public TurnCheck TurnCheck { get; } = new();
 
     public void Reset()
     {
+        TurnCheck.Reset();
         lastItem = 0; itemSince = 0; lastAbilityTry = double.NegativeInfinity;
         dodging = null; dodgeTurn = Turn.None; harmedDuringDodge = false; wasHarmed = false;
         lastJump = double.NegativeInfinity;
@@ -71,6 +73,11 @@ public sealed class Pilot
         Lather.Observe(s, accelerate);
 
         var turn = p.Dodge || p.Collect ? Steer(s, p, leadSeconds, reasons) : Turn.None;
+        // The pilot decides in its own left/right; the check learns whether the race's keys agree.
+        TurnCheck.Observe(s);
+        if (TurnCheck.Inverted) reasons.Add("keys swapped");
+        turn = TurnCheck.Map(turn);
+        TurnCheck.Pressed(s, turn);
         var jump = ShouldJump(s, p, leadSeconds, reasons);
         var useItem = ShouldUseItem(s, p);
         if (useItem) reasons.Add("item " + s.HeldItemKind);
@@ -150,6 +157,15 @@ public sealed class Pilot
                 if (!same)
                 {
                     var (turn, left, right) = ChooseSide(s, origin, reach, threat, threatSide);
+                    // A second hazard while still going round the first (two panels in one lane): keep
+                    // going the same way unless the other side is clearly cheaper, so the rider does not
+                    // swing back across.
+                    if (dodging != null && dodgeTurn != Turn.None && turn != dodgeTurn)
+                    {
+                        var kept = dodgeTurn == Turn.Left ? left : right;
+                        var other = dodgeTurn == Turn.Left ? right : left;
+                        if (kept <= other + SwitchMargin) turn = dodgeTurn;
+                    }
                     CloseDodge(s); dodging = threat.Position; dodgeTurn = turn; harmedDuringDodge = false; Lag.OnDodge(s.Now);
                     dodgeCosts = $"L {left:0.0} / R {right:0.0}";
                 }
@@ -184,7 +200,7 @@ public sealed class Pilot
 
     // Crossing in front of a hazard (going round it on its own side) is riskier than stepping away, so its
     // sideways distance counts half again.
-    public const float BlockedSidePenalty = 8f, PickupSideBonus = 4f, CrossingFactor = 1.5f;
+    public const float BlockedSidePenalty = 8f, PickupSideBonus = 4f, CrossingFactor = 1.5f, SwitchMargin = 4f;
     private string dodgeCosts = "";
 
     public static float ClearanceOf(TrackObjectKind kind) =>
@@ -284,6 +300,58 @@ public sealed class Pilot
         AbilityRole.Anytime => true,
         _ => false,
     };
+}
+
+// Checks in the race that the left/right keys turn the chocobo the way the pilot means. After a key has been
+// held a moment, the change in heading (worked out from movement, so it is in the same frame the pilot sees
+// the track in) says which way the chocobo actually turned. Heading grows when turning left. If the keys keep
+// turning it the other way, the pilot's left and right are swapped from then on; the verdict is kept between
+// races and can swing back on the same evidence. Track curves add noise, hence the votes and the margin.
+public sealed class TurnCheck
+{
+    public const float HoldSeconds = .3f, MinTurn = .05f, MinSpeed = 5f;
+    public const int Needed = 3, Cap = 20;
+
+    public bool Inverted { get; private set; }
+    public int Agree { get; private set; }
+    public int Disagree { get; private set; }
+
+    private Turn held;
+    private double since;
+    private float startHeading;
+    private bool sampled;
+
+    // Between races only the sample in progress is dropped.
+    public void Reset() { held = Turn.None; sampled = false; }
+
+    public Turn Map(Turn turn) => !Inverted || turn == Turn.None ? turn : turn == Turn.Left ? Turn.Right : Turn.Left;
+
+    public void Observe(RaceSnapshot s)
+    {
+        if (held == Turn.None || sampled || s.Now - since < HoldSeconds) return;
+        sampled = true;
+        if (s.Speed < MinSpeed) return;
+        var dh = Wrap(s.Heading - startHeading);
+        if (MathF.Abs(dh) < MinTurn) return;
+        if (dh > 0 == (held == Turn.Left)) Agree++; else Disagree++;
+        if (Agree + Disagree > Cap) { Agree = (Agree + 1) / 2; Disagree = (Disagree + 1) / 2; }
+        if (!Inverted && Disagree >= Needed && Disagree >= 3 * Agree) Inverted = true;
+        else if (Inverted && Agree >= Needed && Agree >= 3 * Disagree) Inverted = false;
+    }
+
+    // The key actually sent this frame (after Map).
+    public void Pressed(RaceSnapshot s, Turn key)
+    {
+        if (key == held) return;
+        held = key; since = s.Now; startHeading = s.Heading; sampled = false;
+    }
+
+    private static float Wrap(float a)
+    {
+        while (a > MathF.PI) a -= 2 * MathF.PI;
+        while (a < -MathF.PI) a += 2 * MathF.PI;
+        return a;
+    }
 }
 
 // Tells when to let go of the accelerator because the chocobo is lathered. The race HUD's mark is used when
