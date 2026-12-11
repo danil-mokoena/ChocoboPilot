@@ -5,6 +5,14 @@ namespace ChocoboPilot.Core;
 // lists can be completed after a few races.
 public static class Knowledge
 {
+    // Checked in the client data (EObj -> scene file -> its sound and effect names): these six are the only
+    // EObj rows using the race's scene files.
+    //   2005038 sgbg_w_chr_001  race_panel_blue    sprint panel (drive onto it)
+    //   2005039 sgbg_w_chr_002  race_panel_purple  heavy / slow panel
+    //   2005040 sgbg_w_chr_003  race_panel_red     bomb panel
+    //   2005041 sgbg_w_chr_004  race_panel_green   stamina panel
+    //   2005024 sgbg_w_chr_005  race_tbx_gold      golden coffer (floats)
+    //   2005025 sgbg_w_chr_006  race_tbx_silv      silver coffer
     public const uint RedTrap = 2005040;
     public const uint PurpleSlow = 2005039;
     public static readonly IReadOnlySet<uint> Monsters = new HashSet<uint> { 3595, 3596 };
