@@ -77,6 +77,8 @@ Test("Jumps: up to a golden coffer, over a trap still in the path; held briefly,
     Assert(jumped.Jump && jumped.Reason.Contains("golden coffer"), jumped.Reason);
     Assert(gold.Decide(Snap(now: 10.4), defaults, 0).Jump, "button held a moment");
     Assert(!gold.Decide(Snap(now: 10.6, objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 0, 3)]), defaults, 0).Jump, "cooldown");
+    Assert(gold.Decide(Snap(now: 11.2, objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 0, 3)]), defaults, 0).Jump, "next coffer after the cooldown");
+    Assert(new Pilot().Decide(Snap(objects: [Id(Knowledge.YellowCoffer, TrackObjectKind.Pickup, 3, 4)]), defaults, 0).Jump, "golden coffer a lane off still gets the jump");
     Assert(!new Pilot().Decide(Snap(objects: [Id(2005025, TrackObjectKind.Pickup, 0, 4)]), defaults, 0).Jump, "blue coffer is on the ground");
     var trap = new Pilot().Decide(Snap(objects: [Id(Knowledge.RedTrap, TrackObjectKind.Trap, .5f, 4)]), defaults, 0);
     Assert(trap.Jump, trap.Reason);
@@ -174,16 +176,17 @@ Test("Situational abilities wait for their moment: cleanses on the matching effe
 
 Test("Lathered: the pilot lets go while the HUD shows it, coasts a moment, then sprints again; not in the final stretch", () =>
 {
+    var on = defaults with { AvoidLathered = true };
     var pilot = new Pilot();
     var fresh = Snap(now: 10, progress: .3f, stamina: .95f) with { Lathered = false };
-    Assert(pilot.Decide(fresh, defaults, 0).Accelerate);
-    var lathered = pilot.Decide(Snap(now: 11, progress: .3f, stamina: .9f) with { Lathered = true }, defaults, 0);
+    Assert(pilot.Decide(fresh, on, 0).Accelerate);
+    var lathered = pilot.Decide(Snap(now: 11, progress: .3f, stamina: .9f) with { Lathered = true }, on, 0);
     Assert(!lathered.Accelerate && lathered.Reason.Contains("lathered"), lathered.Reason);
-    Assert(!pilot.Decide(Snap(now: 11.5, progress: .3f, stamina: .9f) with { Lathered = false }, defaults, 0).Accelerate, "coasts a moment");
-    Assert(pilot.Decide(Snap(now: 12.5, progress: .3f, stamina: .9f) with { Lathered = false }, defaults, 0).Accelerate, "back on the gas");
-    Assert(pilot.Decide(Snap(now: 13, progress: .9f, stamina: .5f) with { Lathered = true }, defaults, 0).Accelerate, "final stretch spends it all");
-    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true, Statuses = 1u << Knowledge.Tireless }, defaults, 0).Accelerate, "tireless");
-    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true }, defaults with { AvoidLathered = false }, 0).Accelerate, "switch off");
+    Assert(!pilot.Decide(Snap(now: 11.5, progress: .3f, stamina: .9f) with { Lathered = false }, on, 0).Accelerate, "coasts a moment");
+    Assert(pilot.Decide(Snap(now: 12.5, progress: .3f, stamina: .9f) with { Lathered = false }, on, 0).Accelerate, "back on the gas");
+    Assert(pilot.Decide(Snap(now: 13, progress: .9f, stamina: .5f) with { Lathered = true }, on, 0).Accelerate, "final stretch spends it all");
+    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true, Statuses = 1u << Knowledge.Tireless }, on, 0).Accelerate, "tireless");
+    Assert(new Pilot().Decide(Snap(now: 13, progress: .3f, stamina: .9f) with { Lathered = true }, defaults, 0).Accelerate, "off by default (0.3.2)");
 });
 
 Test("Lathered without a readable HUD: stamina draining far faster than the calmest sprint means ease off", () =>
@@ -193,7 +196,7 @@ Test("Lathered without a readable HUD: stamina draining far faster than the calm
     RaceCommand Step(float drainPerSecond)
     {
         now += .1; stamina -= drainPerSecond * .1f;
-        return pilot.Decide(Snap(now: now, progress: .3f, stamina: stamina), defaults, 0);
+        return pilot.Decide(Snap(now: now, progress: .3f, stamina: stamina), defaults with { AvoidLathered = true }, 0);
     }
     for (var i = 0; i < 30; i++) Assert(Step(.01f).Accelerate, "calm sprint " + i);
     var eased = false;
