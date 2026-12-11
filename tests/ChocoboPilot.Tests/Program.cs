@@ -116,6 +116,9 @@ Test("Slow zones are wide: dodged from farther out and with more room than a tra
     Assert(Knowledge.Classify(2005039, "", false) == TrackObjectKind.Slow && Knowledge.Classify(2005038, "", false) == TrackObjectKind.Pickup);
     var boost = new Pilot().Decide(Snap(objects: [Obj(TrackObjectKind.Pickup, 4, 15)]), defaults, 0);
     Assert(boost.Turn != Turn.None && boost.Reason.Contains("collect"), boost.Reason);
+    // A sprint panel straight ahead is driven over: no dodge, no jump.
+    var sprint = new Pilot().Decide(Snap(objects: [new(TrackObjectKind.Pickup, new Vector3(0, 0, 4), 2005038)]), defaults, 0);
+    Assert(sprint.Turn == Turn.None && !sprint.Jump, sprint.Reason);
 });
 
 Test("Jumps: up to a golden coffer, over a trap still in the path; held briefly, then a cooldown; not for blue coffers", () =>
